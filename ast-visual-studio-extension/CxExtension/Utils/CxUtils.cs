@@ -56,6 +56,11 @@ namespace ast_visual_studio_extension.CxExtension.Utils
             {
                 var preferences = (CxPreferencesModule)package.GetDialogPage(typeof(CxPreferencesModule));
                 CxConfig configuration = preferences.GetCxConfig();
+
+                // Realtime scanners honour the Severity Threshold chosen on the Assist settings page.
+                var assistSettings = package.GetDialogPage(typeof(CxOneAssistSettingsModule)) as CxOneAssistSettingsModule;
+                configuration.SeverityThreshold = assistSettings?.SeverityThreshold;
+
                 return new CxCLI.CxWrapper(configuration, type);
             }
             catch

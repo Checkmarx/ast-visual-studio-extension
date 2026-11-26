@@ -15,6 +15,11 @@ namespace ast_visual_studio_extension.CxWrapper.Models
         public bool ContainersRealtimeEnabled { get; set; } = false;
         public bool IacEnabled { get; set; } = false;
 
+        /// <summary>
+        /// Realtime scanners severity threshold (All, Critical, High, Medium, Low). Null/empty means All.
+        /// </summary>
+        public string SeverityThreshold { get; set; }
+
 
         public List<string> ToArguments()
         {

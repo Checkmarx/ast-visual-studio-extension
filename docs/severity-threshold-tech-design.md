@@ -1,0 +1,154 @@
+# Severity Threshold for Realtime Scanners: Technical Design
+
+| | |
+|---|---|
+| **Component** | Checkmarx One Visual Studio extension (ast-visual-studio-extension) |
+| **Feature** | Severity Threshold setting for the realtime scanners |
+| **Branch** | `feature/severity-threshold-realtime` (from `main` @ `82f4d72`) |
+| **Layers** | CLI (done), Wrapper, Plugin |
+| **Status** | Implemented, not yet committed. Wrapper and integration tests pending. |
+
+## 1. Summary
+
+Users can choose a minimum severity in **Tools > Options > Checkmarx One > Checkmarx One Assist**. Realtime scanners then show only findings at or above that level. Filtering is done by the CLI (`--severity-threshold`). The extension saves the setting and passes it through. Nothing else in the extension filters by severity.
+
+## 2. Requirements
+
+1. The user can pick a severity level from a dropdown in Settings.
+2. After a level is picked, only findings at or above it are shown.
+
+**Dropdown values:** All (default), Critical, High, Medium, Low.
+"All" sends no flag, so it includes Info. There is no separate "Info" entry.
+
+## 3. Design decision
+
+The CLI already supports `--severity-threshold <critical|high|medium|low|info>` on all five realtime commands. Verified with the supplied cx.exe:
+
+| Scanner | CLI command |
+|---|---|
+| OSS | `cx scan oss-realtime` |
+| Secrets | `cx scan secrets-realtime` |
+| IaC | `cx scan iac-realtime` |
+| Containers | `cx scan containers-realtime` |
+| ASCA | `cx scan asca` |
+
+Filtering in the CLI was chosen over filtering in the extension because it needs no change to the mapping code, the findings store or the Error List. It also keeps behaviour the same across IDE plugins.
+
+**CLI behaviour to note:** malicious packages and images are always returned, whatever the threshold.
+
+**Manual check:** a file with one Medium secret returned the finding with no flag. With `--severity-threshold critical` it returned `[]`.
+
+## 4. Flow
+
+```
+Options page (dropdown)
+  -> CxOneAssistSettingsModule.SeverityThreshold   (saved with the other Assist settings)
+  -> Apply: PersistSettings() -> RealtimeAssistSettingsChanged
+  -> RealtimeScannerHost.ResyncFromPersistedSettingsAsync
+       stop scanners -> re-register -> rescan the active document (all enabled scanners)
+                                       + OSS manifest sweep of the solution
+  -> scanner calls CxUtils.GetCxWrapper(package, type)
+       copies SeverityThreshold into CxConfig
+  -> CxWrapper.*RealtimeScan / ScanAsca
+       adds --severity-threshold <level>
+  -> cx.exe returns only findings at or above the level
+  -> CxAssistDisplayCoordinator -> Error List, gutter icons, Findings window
+```
+
+## 5. Changes by area
+
+All paths are under `ast-visual-studio-extension/`.
+
+### 5.1 Wrapper
+
+| # | File | Change |
+|---|---|---|
+| W1 | `CxWrapper/CxConstants.cs` | Added `FLAG_SEVERITY_THRESHOLD = "--severity-threshold"`. |
+| W2 | `CxWrapper/Models/SeverityThresholdOptions.cs` (new) | Defines the dropdown `Options`. `ToCliValue()` returns the lowercase CLI value, or null for null, empty, "All" or unknown input. `Normalize()` returns a valid dropdown entry and defaults to "All". |
+| W3 | `CxWrapper/Models/CxConfig.cs` | New `SeverityThreshold` property (string, default null). |
+| W4 | `CxWrapper/CxWrapper.cs` | New private `AddSeverityThreshold(args, value)`. An explicit value wins, otherwise `cxConfig.SeverityThreshold` is used. Nothing is added when the result is null. |
+| W5 | `CxWrapper/CxWrapper.cs` | Optional last parameter `severityThreshold` on `OssRealtimeScan`, `SecretsRealtimeScan`, `IacRealtimeScan`, `ContainersRealtimeScan`, `ScanAsca` and their `Async` versions. Each calls `AddSeverityThreshold`. Existing callers still compile. |
+| W6 | `CxWrapper/Resources/cx.exe` | Replaced with a build that supports the flag. |
+| W7 | `ast-visual-studio-extension.csproj` | Added `Compile Include` for the new file (old-style project). |
+
+**Security:** only the four known level names can become a CLI argument. Any other value is dropped. This is covered by a test using the input `high --apikey x`.
+
+### 5.2 Plugin
+
+| # | File | Change |
+|---|---|---|
+| P1 | `CxPreferences/CxOneAssistSettingsModule.cs` | New `SeverityThreshold` property, default "All". Saved by the `DialogPage` mechanism, as `ContainersTool` is. |
+| P2 | `CxPreferences/CxOneAssistSettingsUI.Designer.cs` | New "Severity Threshold" group box with a label and a read-only dropdown, between the container tool group and the MCP group. |
+| P3 | `CxPreferences/CxOneAssistSettingsUI.cs` | Loads the value in `Initialize` and `RefreshCheckboxesFromModule`. `ApplyUiToModule` writes it back. The dropdown is enabled and disabled with the other controls, and set to "All" when not logged in. Added `CmbSeverityThreshold_SelectedIndexChanged`. |
+| P4 | `CxExtension/Utils/CxUtils.cs` | `GetCxWrapper(package, type)` copies `SeverityThreshold` from the Assist module into the `CxConfig`. All five realtime scanners build their wrapper here, so one change covers them. |
+
+**Unchanged on purpose:** scanner services, `CxAssistDisplayCoordinator`, `CxAssistErrorListSync` and the editor tag providers. They only see findings that passed the CLI filter.
+
+## 6. Behaviour
+
+| Scenario | Result |
+|---|---|
+| Default (All) | No flag. Same as before this feature. |
+| Threshold raised (for example to High) | After Apply, the active document and the OSS manifests are rescanned. Medium and Low findings for those files disappear from the Error List, gutter and Findings window. Other open files keep their old findings until they are scanned again (see section 10). |
+| Threshold lowered | Same rescan. The lower findings come back for the active document and the manifests. Other files catch up when they are next scanned. |
+| Not logged in | Dropdown disabled and shows "All". The saved value is not overwritten. |
+| Logout | The saved threshold is kept. |
+| Stored value is corrupt or unknown | Treated as "All". |
+
+## 7. Caching
+
+There are two in-memory stores. Nothing is written to disk except the ignore list.
+
+| Store | Where | Role |
+|---|---|---|
+| `_lastScannedContentFingerprint` | `BaseRealtimeScannerService` | Per file, the SHA-256 of the last successfully scanned content. Skips the CLI call when the content is unchanged. Editor-typing scans bypass it. |
+| `_rawFileToIssues` and `_fileToIssues` | `CxAssistDisplayCoordinator` | Raw and filtered findings per file. Used by the Error List, gutter icons and Findings window. The ignore and revive actions re-filter from the raw store without rescanning. |
+
+**Why a threshold change is not blocked by the cache:** Apply stops the scanners, which resets each scanner instance (`SingletonScannerBase.ResetInstance`) and its fingerprint dictionary. Then it rescans the active document and the OSS manifests (see below). Other files get a fresh fingerprint dictionary, so they are not skipped when they are next scanned. The stored findings are already thresholded, because the CLI filtered them.
+
+**What "rescan" means.** After Apply, `RealtimeScannerHost.ResyncFromPersistedSettingsAsync` runs three steps:
+
+| Step | What happens |
+|---|---|
+| 1. Stop | `UnregisterAsync` unregisters every scanner (ASCA, OSS, Secrets, Containers, IaC) and clears the OSS sweep marker. |
+| 2. Start | `RegisterFromPackageAsync` registers the scanners that are enabled in Settings. The OSS scanner starts a sweep of all dependency manifests under the solution folder. |
+| 3. Rescan | `TriggerCurrentDocumentScanAsync` sends the file in the active editor tab to every enabled scanner. Each scanner scans it only if the file type suits it, for example Secrets and ASCA for source files, IaC for Terraform or YAML, Containers for Dockerfiles. |
+
+Other open files are not rescanned at this point. They are scanned again when they are opened, edited or saved.
+
+## 8. How findings are shown in the Error List
+
+`CxAssistErrorListSync` listens to `CxAssistDisplayCoordinator.IssuesUpdated`. On each update it clears its tasks and rebuilds the list.
+
+- Only problem severities are included. Ok, Unknown and Ignored are dropped.
+- IaC, ASCA, OSS, Secrets and Containers findings are grouped by line, with one row per line.
+- Each row is created as an Error. The real severity appears only in the text.
+- Rows navigate to the finding. The right-click menu uses `HelpKeyword = "CxAssist:<id>"`.
+
+## 9. Testing
+
+| Test | Status |
+|---|---|
+| `SeverityThresholdOptionsTests` (new): value mapping, "All" and invalid input, injection attempt, `CxConfig` default. Run with `CxConfigTests`: 24 passing. | Done |
+| Manual CLI check (see section 3) | Done |
+| Wrapper unit tests that `--severity-threshold <level>` is added per scanner, explicit value beats config, and "All" adds nothing | Not done |
+| Integration test with a real scan and a threshold, next to `OssRealtimeTest.cs` | Not done |
+| Manual test in Visual Studio (see section 10) | Not done |
+
+**Manual test plan (in Visual Studio):**
+1. Log in and enable the realtime scanners.
+2. Open a file with findings of several severities, for example `package.json` with vulnerable packages, or a file with a secret.
+3. Set the threshold to High and click Apply. Check that only High and Critical findings remain in the Error List and editor.
+4. Set it to All and click Apply. Check that the lower findings return.
+5. Restart Visual Studio. Check that the dropdown keeps its value.
+6. Log out and back in. Check that the value is kept.
+
+## 10. Known limitations and open items
+
+- **Stale findings in other open files:** after a threshold change, only the active document and the OSS manifests are rescanned. A different open file, for example a Dockerfile in a background tab, keeps its old findings until it is scanned again. Choices: accept this, or extend the rescan to all open documents when the threshold changes.
+- **Legacy ASCA service:** `CxExtension/Services/ASCAService.cs` builds its own wrapper from the main preferences page and does not apply the threshold. The newer realtime ASCA service does. Decide whether the legacy path is still live.
+- **No Info level:** "All" covers it.
+- **Malicious packages and images** always appear (CLI behaviour). Make sure the UI text does not promise otherwise.
+- **Error List category** is always Error, so severity is visible only in the row text. This is existing behaviour.
+- **Tests:** the pending wrapper and integration tests are listed in section 9.
+- **cx.exe version:** the supplied build reports its version as `dev`. Before release, `Resources/cx.exe` should be a released CLI version. `.github/scripts/update_cli.sh` and `checkmarx-ast-cli.version` handle this.

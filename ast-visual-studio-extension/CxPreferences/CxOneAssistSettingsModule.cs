@@ -33,6 +33,11 @@ public bool AscaCheckBox { get; set; } = true;
         public bool IacRealtimeCheckBox { get; set; } = true;
         public string ContainersTool { get; set; } = "docker";
 
+        /// <summary>
+        /// Realtime scanners severity threshold (All, Critical, High, Medium, Low): only findings at or above it are shown.
+        /// </summary>
+        public string SeverityThreshold { get; set; } = SeverityThresholdOptions.All;
+
         // MCP and welcome-page state flags
         public bool McpEnabled { get; set; } = false;
         public bool McpStatusChecked { get; set; } = false;
