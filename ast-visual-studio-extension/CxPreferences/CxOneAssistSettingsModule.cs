@@ -38,6 +38,12 @@ public bool AscaCheckBox { get; set; } = true;
         /// </summary>
         public string SeverityThreshold { get; set; } = SeverityThresholdOptions.All;
 
+        /// <summary>
+        /// The threshold last loaded or applied, readable without the package (e.g. by the Ignored Findings tab).
+        /// Updated on load and on Apply, never while the dropdown is only being edited.
+        /// </summary>
+        internal static string CurrentSeverityThreshold { get; private set; } = SeverityThresholdOptions.All;
+
         // MCP and welcome-page state flags
         public bool McpEnabled { get; set; } = false;
         public bool McpStatusChecked { get; set; } = false;
@@ -92,6 +98,7 @@ public bool AscaCheckBox { get; set; } = true;
             base.LoadSettingsFromStorage();
             LoadUserPreferencesFromRegistry();
             LoadMcpConnectionSettingsFromRegistry();
+            CurrentSeverityThreshold = SeverityThresholdOptions.Normalize(SeverityThreshold);
             try
             {
                 CxOneAssistSettingsUI.GetInstance()?.RefreshCheckboxesFromModule();
@@ -165,6 +172,7 @@ public bool AscaCheckBox { get; set; } = true;
             SaveSettingsToStorage();
             SaveUserPreferencesToRegistry();
             SaveMcpConnectionSettingsToRegistry();
+            CurrentSeverityThreshold = SeverityThresholdOptions.Normalize(SeverityThreshold);
 
             // Sync scanner enabled/disabled state BEFORE firing the event so ClearFindingsFromDisabledScanners() has current state
             CxAssistConstants.SetScannerEnabled(ScannerType.ASCA, AscaCheckBox);

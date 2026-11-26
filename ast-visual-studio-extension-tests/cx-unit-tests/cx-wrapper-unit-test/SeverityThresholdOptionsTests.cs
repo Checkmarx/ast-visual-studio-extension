@@ -39,6 +39,40 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
             Assert.Equal(expected, SeverityThresholdOptions.Normalize(input));
         }
 
+        [Theory]
+        [InlineData("Critical", "High", true)]
+        [InlineData("High", "High", true)]
+        [InlineData("Medium", "High", false)]
+        [InlineData("Low", "High", false)]
+        [InlineData("Info", "Low", false)]
+        [InlineData("Low", "Low", true)]
+        [InlineData("Medium", "Critical", false)]
+        [InlineData("critical", "HIGH", true)]
+        public void MeetsThreshold_ComparesSeverityToThreshold(string severity, string threshold, bool expected)
+        {
+            Assert.Equal(expected, SeverityThresholdOptions.MeetsThreshold(severity, threshold));
+        }
+
+        [Theory]
+        [InlineData("Low", null)]
+        [InlineData("Low", "")]
+        [InlineData("Info", "All")]
+        [InlineData("Low", "garbage")]
+        public void MeetsThreshold_NoThreshold_ShowsEverything(string severity, string threshold)
+        {
+            Assert.True(SeverityThresholdOptions.MeetsThreshold(severity, threshold));
+        }
+
+        [Theory]
+        [InlineData("Malicious")]
+        [InlineData("")]
+        [InlineData(null)]
+        [InlineData("SomethingNew")]
+        public void MeetsThreshold_MaliciousOrUnclassified_IsNeverHidden(string severity)
+        {
+            Assert.True(SeverityThresholdOptions.MeetsThreshold(severity, "Critical"));
+        }
+
         [Fact]
         public void Options_StartWithAllAndContainEveryLevel()
         {

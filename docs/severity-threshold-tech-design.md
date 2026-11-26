@@ -84,6 +84,19 @@ All paths are under `ast-visual-studio-extension/`.
 
 **Unchanged on purpose:** scanner services, `CxAssistDisplayCoordinator`, `CxAssistErrorListSync` and the editor tag providers. They only see findings that passed the CLI filter.
 
+### 5.3 Ignored Findings tab (epic AST-195862, UI change 2)
+
+Requirement: with the threshold at High, Medium and Low ignored findings are hidden from the Ignored Findings tab. They must **not** be deleted from the ignore file (`<solution>/.vscode/.checkmarxIgnored`). They only disappear from the UI, and come back when the threshold is lowered, with no need to ignore them again.
+
+| # | File | Change |
+|---|---|---|
+| I1 | `CxWrapper/Models/SeverityThresholdOptions.cs` | New `MeetsThreshold(findingSeverity, threshold)`. No threshold shows everything. "Malicious" and unclassified severities are never hidden. |
+| I2 | `CxPreferences/CxOneAssistSettingsModule.cs` | New static `CurrentSeverityThreshold`, set when the page loads and on Apply. It lets the tab read the threshold without the package. |
+| I3 | `CxExtension/CxAssist/UI/IgnoredFindingsWindow/CxAssistIgnoredFindingsControl.xaml.cs` | `Refresh()` skips entries that fail `MeetsThreshold`. The control also listens to `RealtimeAssistSettingsChanged` and refreshes when settings are applied. |
+| I4 | `CxExtension/CxWindowControl.xaml.cs` | Loads the Assist settings page in the constructor, so the threshold is known before the tab builds its list. |
+
+**What is not touched:** `IgnoreFileManager`, `IgnoreManager` and the ignore file are unchanged, so nothing is deleted. The tab's badge count follows the filtered list. The tab's own severity filter buttons still work on top of the threshold.
+
 ## 6. Behaviour
 
 | Scenario | Result |
@@ -91,6 +104,7 @@ All paths are under `ast-visual-studio-extension/`.
 | Default (All) | No flag. Same as before this feature. |
 | Threshold raised (for example to High) | After Apply, the active document and the OSS manifests are rescanned. Medium and Low findings for those files disappear from the Error List, gutter and Findings window. Other open files keep their old findings until they are scanned again (see section 10). |
 | Threshold lowered | Same rescan. The lower findings come back for the active document and the manifests. Other files catch up when they are next scanned. |
+| Ignored finding below the threshold | Hidden from the Ignored Findings tab. It stays in the ignore file and returns when the threshold is lowered. |
 | Not logged in | Dropdown disabled and shows "All". The saved value is not overwritten. |
 | Logout | The saved threshold is kept. |
 | Stored value is corrupt or unknown | Treated as "All". |

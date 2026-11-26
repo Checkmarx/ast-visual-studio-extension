@@ -32,6 +32,41 @@ namespace ast_visual_studio_extension.CxWrapper.Models
             return null;
         }
 
+        /// <summary>
+        /// True when a finding of the given severity is at or above the threshold (so it should be shown).
+        /// Used for the Ignored Findings tab, which is filtered in the UI only. Entries are never removed from
+        /// the ignore file, so they reappear when the threshold is lowered.
+        /// No threshold shows everything. "Malicious" is always shown (the CLI always returns malicious packages).
+        /// A severity that cannot be classified is shown rather than hidden.
+        /// </summary>
+        public static bool MeetsThreshold(string findingSeverity, string threshold)
+        {
+            string cli = ToCliValue(threshold);
+            if (cli == null)
+                return true;
+
+            int findingRank = Rank(findingSeverity);
+            if (findingRank < 0)
+                return true;
+
+            return findingRank >= Rank(cli);
+        }
+
+        // Higher = more severe. -1 = not a graded severity (malicious or unknown).
+        private static int Rank(string severity)
+        {
+            switch ((severity ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "critical": return 4;
+                case "high": return 3;
+                case "medium": return 2;
+                case "low": return 1;
+                case "info":
+                case "informational": return 0;
+                default: return -1;
+            }
+        }
+
         /// <summary>Normalizes a stored value to a valid dropdown entry (defaults to "All").</summary>
         public static string Normalize(string value)
         {

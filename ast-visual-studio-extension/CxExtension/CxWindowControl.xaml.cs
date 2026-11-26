@@ -39,6 +39,9 @@ namespace ast_visual_studio_extension.CxExtension
 
             this.package = package;
 
+            // Load the Assist settings page so the Severity Threshold is known before the Ignored Findings tab builds its list.
+            try { package?.GetDialogPage(typeof(ast_visual_studio_extension.CxPreferences.CxOneAssistSettingsModule)); } catch { }
+
             // Subscribe to tab selection changed event to populate CxAssist data when tab is first shown
             MainTabControl.SelectionChanged += MainTabControl_SelectionChanged;
 
