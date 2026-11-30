@@ -46,7 +46,7 @@ Options page (dropdown)
   -> CxOneAssistSettingsModule.SeverityThreshold   (saved with the other Assist settings)
   -> Apply: PersistSettings() -> RealtimeAssistSettingsChanged
   -> RealtimeScannerHost.ResyncFromPersistedSettingsAsync
-       stop scanners -> re-register -> rescan the active document (all enabled scanners)
+       stop scanners -> re-register -> rescan the active document, or every open document when the threshold changed
                                        + OSS manifest sweep of the solution
   -> scanner calls CxUtils.GetCxWrapper(package, type)
        copies SeverityThreshold into CxConfig
@@ -82,6 +82,9 @@ All paths are under `ast-visual-studio-extension/`.
 | P2 | `CxPreferences/CxOneAssistSettingsUI.Designer.cs` | New "Severity Threshold" group box with a label and a read-only dropdown, between the container tool group and the MCP group. |
 | P3 | `CxPreferences/CxOneAssistSettingsUI.cs` | Loads the value in `Initialize` and `RefreshCheckboxesFromModule`. `ApplyUiToModule` writes it back. The dropdown is enabled and disabled with the other controls, and shows the saved level (disabled) when not logged in. Added `CmbSeverityThreshold_SelectedIndexChanged`. |
 | P4 | `CxExtension/Utils/CxUtils.cs` | `GetCxWrapper(package, type)` copies `SeverityThreshold` from the Assist module into the `CxConfig`. All five realtime scanners build their wrapper here, so one change covers them. |
+| P5 | `CxPreferences/CxOneAssistSettingsModule.cs` | New internal event `SeverityThresholdChanged`, raised on Apply when the level differs from the one in effect, just before `RealtimeAssistSettingsChanged`. |
+| P6 | `CxExtension/CxWindowPackage.cs` | Turns that event into a one-shot flag and passes it to `ResyncFromPersistedSettingsAsync(..., rescanAllOpenDocuments)`. |
+| P7 | `CxExtension/CxAssist/Realtime/RealtimeScannerHost.cs`, `RealtimeScannerOrchestrator.cs` | `TriggerFullRescanAsync` takes `rescanAllOpenDocuments`. New `TriggerOpenDocumentsScanAsync` sends every open document (active first) to every scanner; each scanner skips files it does not handle. |
 
 **Unchanged on purpose:** scanner services, `CxAssistDisplayCoordinator`, `CxAssistErrorListSync` and the editor tag providers. They only see findings that passed the CLI filter.
 
@@ -103,8 +106,8 @@ Requirement: with the threshold at High, Medium and Low ignored findings are hid
 | Scenario | Result |
 |---|---|
 | Default (High) | Only High and Critical findings, until the user picks another level. |
-| Threshold raised (for example to High) | After Apply, the active document and the OSS manifests are rescanned. Medium and Low findings for those files disappear from the Error List, gutter and Findings window. Other open files keep their old findings until they are scanned again (see section 10). |
-| Threshold lowered | Same rescan. The lower findings come back for the active document and the manifests. Other files catch up when they are next scanned. |
+| Threshold raised (for example to High) | After Apply, every open document and the OSS manifests are rescanned. Medium and Low findings disappear from the Error List, gutter and Findings window. Files that are closed keep their old findings until they are opened again. |
+| Threshold lowered | Same rescan. The lower findings come back for every open document and the manifests. |
 | Ignored finding below the threshold | Hidden from the Ignored Findings tab. It stays in the ignore file and returns when the threshold is lowered. |
 | Not logged in | Dropdown disabled and shows the saved level. The saved value is not overwritten. |
 | Logout | The saved threshold is kept. |
@@ -120,7 +123,7 @@ There are two in-memory stores. Nothing is written to disk except the ignore lis
 | `_lastScannedContentFingerprint` | `BaseRealtimeScannerService` | Per file, the SHA-256 of the last successfully scanned content. Skips the CLI call when the content is unchanged. Editor-typing scans bypass it. |
 | `_rawFileToIssues` and `_fileToIssues` | `CxAssistDisplayCoordinator` | Raw and filtered findings per file. Used by the Error List, gutter icons and Findings window. The ignore and revive actions re-filter from the raw store without rescanning. |
 
-**Why a threshold change is not blocked by the cache:** Apply stops the scanners, which resets each scanner instance (`SingletonScannerBase.ResetInstance`) and its fingerprint dictionary. Then it rescans the active document and the OSS manifests (see below). Other files get a fresh fingerprint dictionary, so they are not skipped when they are next scanned. The stored findings are already thresholded, because the CLI filtered them.
+**Why a threshold change is not blocked by the cache:** Apply stops the scanners, which resets each scanner instance (`SingletonScannerBase.ResetInstance`) and its fingerprint dictionary. Then it rescans the open documents and the OSS manifests (see below). Closed files get a fresh fingerprint dictionary, so they are not skipped when they are next scanned. The stored findings are already thresholded, because the CLI filtered them.
 
 **What "rescan" means.** After Apply, `RealtimeScannerHost.ResyncFromPersistedSettingsAsync` runs three steps:
 
@@ -128,9 +131,9 @@ There are two in-memory stores. Nothing is written to disk except the ignore lis
 |---|---|
 | 1. Stop | `UnregisterAsync` unregisters every scanner (ASCA, OSS, Secrets, Containers, IaC) and clears the OSS sweep marker. |
 | 2. Start | `RegisterFromPackageAsync` registers the scanners that are enabled in Settings. The OSS scanner starts a sweep of all dependency manifests under the solution folder. |
-| 3. Rescan | `TriggerCurrentDocumentScanAsync` sends the file in the active editor tab to every enabled scanner. Each scanner scans it only if the file type suits it, for example Secrets and ASCA for source files, IaC for Terraform or YAML, Containers for Dockerfiles. |
+| 3. Rescan | Normally `TriggerCurrentDocumentScanAsync` sends the file in the active editor tab to every enabled scanner. When the Severity Threshold changed, `TriggerOpenDocumentsScanAsync` does this for every open document, active one first. Each scanner scans it only if the file type suits it, for example Secrets and ASCA for source files, IaC for Terraform or YAML, Containers for Dockerfiles. |
 
-Other open files are not rescanned at this point. They are scanned again when they are opened, edited or saved.
+Only a threshold change rescans all open documents. A normal Apply, login or restore still rescans just the active document. The threshold change is signalled by `CxOneAssistSettingsModule.SeverityThresholdChanged`, which `CxWindowPackage` turns into the `rescanAllOpenDocuments` argument of `ResyncFromPersistedSettingsAsync`. Closed files are scanned again when they are opened.
 
 ## 8. How findings are shown in the Error List
 
@@ -161,7 +164,7 @@ Other open files are not rescanned at this point. They are scanned again when th
 
 ## 10. Known limitations and open items
 
-- **Stale findings in other open files:** after a threshold change, only the active document and the OSS manifests are rescanned. A different open file, for example a Dockerfile in a background tab, keeps its old findings until it is scanned again. Choices: accept this, or extend the rescan to all open documents when the threshold changes.
+- **Closed files:** findings for files that were closed before the threshold changed stay as they were until the file is opened again.
 - **Legacy ASCA service:** `CxExtension/Services/ASCAService.cs` builds its own wrapper from the main preferences page and does not apply the threshold. The newer realtime ASCA service does. Decide whether the legacy path is still live.
 - **Malicious packages and images** always appear (CLI behaviour). Make sure the UI text does not promise otherwise.
 - **Error List category** is always Error, so severity is visible only in the row text. This is existing behaviour.

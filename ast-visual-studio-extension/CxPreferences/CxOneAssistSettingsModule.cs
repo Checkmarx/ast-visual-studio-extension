@@ -44,6 +44,9 @@ public bool AscaCheckBox { get; set; } = true;
         /// </summary>
         internal static string CurrentSeverityThreshold { get; private set; } = SeverityThresholdOptions.Default;
 
+        /// <summary>Raised on Apply when the Severity Threshold differs from the one in effect, just before <see cref="RealtimeAssistSettingsChanged"/>.</summary>
+        internal static event EventHandler SeverityThresholdChanged;
+
         // MCP and welcome-page state flags
         public bool McpEnabled { get; set; } = false;
         public bool McpStatusChecked { get; set; } = false;
@@ -172,7 +175,10 @@ public bool AscaCheckBox { get; set; } = true;
             SaveSettingsToStorage();
             SaveUserPreferencesToRegistry();
             SaveMcpConnectionSettingsToRegistry();
+
+            string previousThreshold = CurrentSeverityThreshold;
             CurrentSeverityThreshold = SeverityThresholdOptions.Normalize(SeverityThreshold);
+            bool thresholdChanged = !string.Equals(previousThreshold, CurrentSeverityThreshold, StringComparison.OrdinalIgnoreCase);
 
             // Sync scanner enabled/disabled state BEFORE firing the event so ClearFindingsFromDisabledScanners() has current state
             CxAssistConstants.SetScannerEnabled(ScannerType.ASCA, AscaCheckBox);
@@ -180,6 +186,9 @@ public bool AscaCheckBox { get; set; } = true;
             CxAssistConstants.SetScannerEnabled(ScannerType.Secrets, SecretDetectionRealtimeCheckBox);
             CxAssistConstants.SetScannerEnabled(ScannerType.Containers, ContainersRealtimeCheckBox);
             CxAssistConstants.SetScannerEnabled(ScannerType.IaC, IacRealtimeCheckBox);
+
+            if (thresholdChanged)
+                SeverityThresholdChanged?.Invoke(this, EventArgs.Empty);
 
             RealtimeAssistSettingsChanged?.Invoke(this, EventArgs.Empty);
         }
