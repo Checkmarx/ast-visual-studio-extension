@@ -123,7 +123,7 @@ namespace ast_visual_studio_extension.CxCLI
 
         /// <summary>
         /// Adds '--severity-threshold' (lowest severity to return, higher ones included) to a scan command.
-        /// An explicit value wins over the configured one; nothing is added for null/empty/"All".
+        /// An explicit value wins over the configured one; nothing is added for null/empty/unrecognised values.
         /// </summary>
         private void AddSeverityThreshold(List<string> arguments, string severityThreshold)
         {

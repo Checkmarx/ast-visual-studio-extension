@@ -34,15 +34,15 @@ public bool AscaCheckBox { get; set; } = true;
         public string ContainersTool { get; set; } = "docker";
 
         /// <summary>
-        /// Realtime scanners severity threshold (All, Critical, High, Medium, Low): only findings at or above it are shown.
+        /// Realtime scanners severity threshold (Info, Low, Medium, High, Critical): only findings at or above it are shown.
         /// </summary>
-        public string SeverityThreshold { get; set; } = SeverityThresholdOptions.All;
+        public string SeverityThreshold { get; set; } = SeverityThresholdOptions.Default;
 
         /// <summary>
         /// The threshold last loaded or applied, readable without the package (e.g. by the Ignored Findings tab).
         /// Updated on load and on Apply, never while the dropdown is only being edited.
         /// </summary>
-        internal static string CurrentSeverityThreshold { get; private set; } = SeverityThresholdOptions.All;
+        internal static string CurrentSeverityThreshold { get; private set; } = SeverityThresholdOptions.Default;
 
         // MCP and welcome-page state flags
         public bool McpEnabled { get; set; } = false;
@@ -270,6 +270,8 @@ public bool AscaCheckBox { get; set; } = true;
                 userSettingsStore.SetBoolean(UserPreferencesCollection, "UserPrefSecretDetectionRealtime", UserPrefSecretDetectionRealtime);
                 userSettingsStore.SetBoolean(UserPreferencesCollection, "UserPrefContainersRealtime", UserPrefContainersRealtime);
                 userSettingsStore.SetBoolean(UserPreferencesCollection, "UserPrefIacRealtime", UserPrefIacRealtime);
+                // Kept with the user preferences so the chosen level survives logout and the next login.
+                userSettingsStore.SetString(UserPreferencesCollection, "SeverityThreshold", SeverityThresholdOptions.Normalize(SeverityThreshold));
             }
             catch (Exception ex)
             {
@@ -297,6 +299,12 @@ public bool AscaCheckBox { get; set; } = true;
                 UserPrefSecretDetectionRealtime = readOnlyStore.GetBoolean(UserPreferencesCollection, "UserPrefSecretDetectionRealtime", true);
                 UserPrefContainersRealtime = readOnlyStore.GetBoolean(UserPreferencesCollection, "UserPrefContainersRealtime", true);
                 UserPrefIacRealtime = readOnlyStore.GetBoolean(UserPreferencesCollection, "UserPrefIacRealtime", true);
+
+                if (readOnlyStore.PropertyExists(UserPreferencesCollection, "SeverityThreshold"))
+                {
+                    SeverityThreshold = SeverityThresholdOptions.Normalize(
+                        readOnlyStore.GetString(UserPreferencesCollection, "SeverityThreshold", SeverityThresholdOptions.Default));
+                }
             }
             catch (Exception ex)
             {

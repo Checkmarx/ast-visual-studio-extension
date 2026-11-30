@@ -4,18 +4,19 @@ namespace ast_visual_studio_extension.CxWrapper.Models
 {
     /// <summary>
     /// Severity threshold for the realtime scanners: only findings at or above the chosen level are returned.
-    /// Maps the Settings dropdown to the CLI '--severity-threshold' value (critical, high, medium, low).
+    /// Maps the Settings dropdown to the CLI '--severity-threshold' value (info, low, medium, high, critical).
     /// </summary>
     public static class SeverityThresholdOptions
     {
-        public const string All = "All";
+        /// <summary>Level used when the user has not chosen one yet.</summary>
+        public const string Default = "High";
 
-        /// <summary>Dropdown entries, highest severity first. "All" means no threshold.</summary>
-        public static readonly string[] Options = { All, "Critical", "High", "Medium", "Low" };
+        /// <summary>Dropdown entries, lowest severity first. Choosing "Info" shows everything.</summary>
+        public static readonly string[] Options = { "Info", "Low", "Medium", "High", "Critical" };
 
         /// <summary>
         /// Returns the CLI value for a dropdown/config value, or null when no threshold applies
-        /// (null, empty, "All" or anything unrecognised). Only known levels ever reach the CLI.
+        /// (null, empty or anything unrecognised). Only known levels ever reach the CLI.
         /// </summary>
         public static string ToCliValue(string value)
         {
@@ -25,7 +26,7 @@ namespace ast_visual_studio_extension.CxWrapper.Models
             string trimmed = value.Trim();
             foreach (string option in Options)
             {
-                if (option != All && option.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
+                if (option.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
                     return option.ToLowerInvariant();
             }
 
@@ -67,12 +68,12 @@ namespace ast_visual_studio_extension.CxWrapper.Models
             }
         }
 
-        /// <summary>Normalizes a stored value to a valid dropdown entry (defaults to "All").</summary>
+        /// <summary>Normalizes a stored value to a valid dropdown entry (defaults to <see cref="Default"/>).</summary>
         public static string Normalize(string value)
         {
             string cli = ToCliValue(value);
             if (cli == null)
-                return All;
+                return Default;
 
             foreach (string option in Options)
             {
@@ -80,7 +81,7 @@ namespace ast_visual_studio_extension.CxWrapper.Models
                     return option;
             }
 
-            return All;
+            return Default;
         }
     }
 }

@@ -6,6 +6,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
     public class SeverityThresholdOptionsTests
     {
         [Theory]
+        [InlineData("Info", "info")]
         [InlineData("Critical", "critical")]
         [InlineData("High", "high")]
         [InlineData("Medium", "medium")]
@@ -21,7 +22,6 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         [InlineData("")]
         [InlineData("   ")]
         [InlineData("All")]
-        [InlineData("all")]
         [InlineData("unknown")]
         [InlineData("high --apikey x")]
         public void ToCliValue_NoThresholdOrInvalid_ReturnsNull(string input)
@@ -32,8 +32,11 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         [Theory]
         [InlineData("critical", "Critical")]
         [InlineData("LOW", "Low")]
-        [InlineData(null, "All")]
-        [InlineData("garbage", "All")]
+        [InlineData("info", "Info")]
+        [InlineData(null, "High")]
+        [InlineData("", "High")]
+        [InlineData("All", "High")]
+        [InlineData("garbage", "High")]
         public void Normalize_ReturnsValidDropdownEntry(string input, string expected)
         {
             Assert.Equal(expected, SeverityThresholdOptions.Normalize(input));
@@ -45,6 +48,8 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         [InlineData("Medium", "High", false)]
         [InlineData("Low", "High", false)]
         [InlineData("Info", "Low", false)]
+        [InlineData("Info", "Info", true)]
+        [InlineData("Low", "Info", true)]
         [InlineData("Low", "Low", true)]
         [InlineData("Medium", "Critical", false)]
         [InlineData("critical", "HIGH", true)]
@@ -56,7 +61,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         [Theory]
         [InlineData("Low", null)]
         [InlineData("Low", "")]
-        [InlineData("Info", "All")]
+        [InlineData("Info", "garbage")]
         [InlineData("Low", "garbage")]
         public void MeetsThreshold_NoThreshold_ShowsEverything(string severity, string threshold)
         {
@@ -74,9 +79,16 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         }
 
         [Fact]
-        public void Options_StartWithAllAndContainEveryLevel()
+        public void Options_AreLowestToHighest_WithoutAll()
         {
-            Assert.Equal(new[] { "All", "Critical", "High", "Medium", "Low" }, SeverityThresholdOptions.Options);
+            Assert.Equal(new[] { "Info", "Low", "Medium", "High", "Critical" }, SeverityThresholdOptions.Options);
+        }
+
+        [Fact]
+        public void Default_IsHigh()
+        {
+            Assert.Equal("High", SeverityThresholdOptions.Default);
+            Assert.Contains(SeverityThresholdOptions.Default, SeverityThresholdOptions.Options);
         }
 
         [Fact]

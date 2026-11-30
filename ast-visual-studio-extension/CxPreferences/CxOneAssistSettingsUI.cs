@@ -148,7 +148,8 @@ namespace ast_visual_studio_extension.CxPreferences
                 containersCheckBox.Checked = false;
                 iacCheckBox.Checked = false;
                 cmbContainersTool.SelectedItem = "docker";
-                cmbSeverityThreshold.SelectedItem = SeverityThresholdOptions.All;
+                // Show the saved level (disabled) rather than resetting it: the choice must survive logout/login.
+                cmbSeverityThreshold.SelectedItem = SeverityThresholdOptions.Normalize(cxOneAssistSettingsModule?.SeverityThreshold);
                 // MCP auth mode / OAuth URL / tenant are not reset here: they are user preferences that must
                 // survive logout, and a stale "API Key" radio would be written back to the module on next Apply.
 

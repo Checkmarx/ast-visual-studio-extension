@@ -17,8 +17,9 @@ Users can choose a minimum severity in **Tools > Options > Checkmarx One > Check
 1. The user can pick a severity level from a dropdown in Settings.
 2. After a level is picked, only findings at or above it are shown.
 
-**Dropdown values:** All (default), Critical, High, Medium, Low.
-"All" sends no flag, so it includes Info. There is no separate "Info" entry.
+**Dropdown values:** Info, Low, Medium, High (default), Critical. There is no "All" entry: Info is the lowest level, so choosing it shows everything.
+
+**Persistence:** the chosen level is saved with the other Assist user preferences in the Visual Studio settings store (`Checkmarx/CxAssist/UserPreferences`, key `SeverityThreshold`). It is kept across logout and login and is read back when the settings page loads.
 
 ## 3. Design decision
 
@@ -64,7 +65,7 @@ All paths are under `ast-visual-studio-extension/`.
 | # | File | Change |
 |---|---|---|
 | W1 | `CxWrapper/CxConstants.cs` | Added `FLAG_SEVERITY_THRESHOLD = "--severity-threshold"`. |
-| W2 | `CxWrapper/Models/SeverityThresholdOptions.cs` (new) | Defines the dropdown `Options`. `ToCliValue()` returns the lowercase CLI value, or null for null, empty, "All" or unknown input. `Normalize()` returns a valid dropdown entry and defaults to "All". |
+| W2 | `CxWrapper/Models/SeverityThresholdOptions.cs` (new) | Defines the dropdown `Options`. `ToCliValue()` returns the lowercase CLI value, or null for null, empty or unknown input. `Normalize()` returns a valid dropdown entry and defaults to "High". |
 | W3 | `CxWrapper/Models/CxConfig.cs` | New `SeverityThreshold` property (string, default null). |
 | W4 | `CxWrapper/CxWrapper.cs` | New private `AddSeverityThreshold(args, value)`. An explicit value wins, otherwise `cxConfig.SeverityThreshold` is used. Nothing is added when the result is null. |
 | W5 | `CxWrapper/CxWrapper.cs` | Optional last parameter `severityThreshold` on `OssRealtimeScan`, `SecretsRealtimeScan`, `IacRealtimeScan`, `ContainersRealtimeScan`, `ScanAsca` and their `Async` versions. Each calls `AddSeverityThreshold`. Existing callers still compile. |
@@ -77,9 +78,9 @@ All paths are under `ast-visual-studio-extension/`.
 
 | # | File | Change |
 |---|---|---|
-| P1 | `CxPreferences/CxOneAssistSettingsModule.cs` | New `SeverityThreshold` property, default "All". Saved by the `DialogPage` mechanism, as `ContainersTool` is. |
+| P1 | `CxPreferences/CxOneAssistSettingsModule.cs` | New `SeverityThreshold` property, default "High". Saved by the `DialogPage` mechanism and also written to, and read back from, the user-preferences registry collection so it survives logout and login. |
 | P2 | `CxPreferences/CxOneAssistSettingsUI.Designer.cs` | New "Severity Threshold" group box with a label and a read-only dropdown, between the container tool group and the MCP group. |
-| P3 | `CxPreferences/CxOneAssistSettingsUI.cs` | Loads the value in `Initialize` and `RefreshCheckboxesFromModule`. `ApplyUiToModule` writes it back. The dropdown is enabled and disabled with the other controls, and set to "All" when not logged in. Added `CmbSeverityThreshold_SelectedIndexChanged`. |
+| P3 | `CxPreferences/CxOneAssistSettingsUI.cs` | Loads the value in `Initialize` and `RefreshCheckboxesFromModule`. `ApplyUiToModule` writes it back. The dropdown is enabled and disabled with the other controls, and shows the saved level (disabled) when not logged in. Added `CmbSeverityThreshold_SelectedIndexChanged`. |
 | P4 | `CxExtension/Utils/CxUtils.cs` | `GetCxWrapper(package, type)` copies `SeverityThreshold` from the Assist module into the `CxConfig`. All five realtime scanners build their wrapper here, so one change covers them. |
 
 **Unchanged on purpose:** scanner services, `CxAssistDisplayCoordinator`, `CxAssistErrorListSync` and the editor tag providers. They only see findings that passed the CLI filter.
@@ -101,13 +102,14 @@ Requirement: with the threshold at High, Medium and Low ignored findings are hid
 
 | Scenario | Result |
 |---|---|
-| Default (All) | No flag. Same as before this feature. |
+| Default (High) | Only High and Critical findings, until the user picks another level. |
 | Threshold raised (for example to High) | After Apply, the active document and the OSS manifests are rescanned. Medium and Low findings for those files disappear from the Error List, gutter and Findings window. Other open files keep their old findings until they are scanned again (see section 10). |
 | Threshold lowered | Same rescan. The lower findings come back for the active document and the manifests. Other files catch up when they are next scanned. |
 | Ignored finding below the threshold | Hidden from the Ignored Findings tab. It stays in the ignore file and returns when the threshold is lowered. |
-| Not logged in | Dropdown disabled and shows "All". The saved value is not overwritten. |
+| Not logged in | Dropdown disabled and shows the saved level. The saved value is not overwritten. |
 | Logout | The saved threshold is kept. |
-| Stored value is corrupt or unknown | Treated as "All". |
+| Log out, then log in again | The saved level is restored from the settings store. |
+| Stored value is corrupt or unknown | Treated as "High". |
 
 ## 7. Caching
 
@@ -143,9 +145,9 @@ Other open files are not rescanned at this point. They are scanned again when th
 
 | Test | Status |
 |---|---|
-| `SeverityThresholdOptionsTests` (new): value mapping, "All" and invalid input, injection attempt, `CxConfig` default. Run with `CxConfigTests`: 24 passing. | Done |
+| `SeverityThresholdOptionsTests` (new): value mapping, the default, invalid input, injection attempt, `CxConfig` default. 40 passing. | Done |
 | Manual CLI check (see section 3) | Done |
-| Wrapper unit tests that `--severity-threshold <level>` is added per scanner, explicit value beats config, and "All" adds nothing | Not done |
+| Wrapper unit tests that `--severity-threshold <level>` is added per scanner, explicit value beats config, and an unset value adds nothing | Not done |
 | Integration test with a real scan and a threshold, next to `OssRealtimeTest.cs` | Not done |
 | Manual test in Visual Studio (see section 10) | Not done |
 
@@ -153,7 +155,7 @@ Other open files are not rescanned at this point. They are scanned again when th
 1. Log in and enable the realtime scanners.
 2. Open a file with findings of several severities, for example `package.json` with vulnerable packages, or a file with a secret.
 3. Set the threshold to High and click Apply. Check that only High and Critical findings remain in the Error List and editor.
-4. Set it to All and click Apply. Check that the lower findings return.
+4. Set it to Info and click Apply. Check that the lower findings return.
 5. Restart Visual Studio. Check that the dropdown keeps its value.
 6. Log out and back in. Check that the value is kept.
 
@@ -161,7 +163,6 @@ Other open files are not rescanned at this point. They are scanned again when th
 
 - **Stale findings in other open files:** after a threshold change, only the active document and the OSS manifests are rescanned. A different open file, for example a Dockerfile in a background tab, keeps its old findings until it is scanned again. Choices: accept this, or extend the rescan to all open documents when the threshold changes.
 - **Legacy ASCA service:** `CxExtension/Services/ASCAService.cs` builds its own wrapper from the main preferences page and does not apply the threshold. The newer realtime ASCA service does. Decide whether the legacy path is still live.
-- **No Info level:** "All" covers it.
 - **Malicious packages and images** always appear (CLI behaviour). Make sure the UI text does not promise otherwise.
 - **Error List category** is always Error, so severity is visible only in the row text. This is existing behaviour.
 - **Tests:** the pending wrapper and integration tests are listed in section 9.
