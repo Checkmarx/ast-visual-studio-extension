@@ -101,6 +101,15 @@ Requirement: with the threshold at High, Medium and Low ignored findings are hid
 
 **What is not touched:** `IgnoreFileManager`, `IgnoreManager` and the ignore file are unchanged, so nothing is deleted. The tab's badge count follows the filtered list. The tab's own severity filter buttons still work on top of the threshold.
 
+### 5.4 Items filtered out by the CLI (green gutter)
+
+With a threshold, the CLI still returns an OSS package or container image whose findings were all filtered out. It keeps the Status of the worst finding (for example "Medium") but sends an empty vulnerability list. Checked with the new cx.exe on a `package.json` at `--severity-threshold critical`: `express` came back with Status "Medium" and no vulnerabilities.
+
+| # | File | Change |
+|---|---|---|
+| G1 | `CxExtension/CxAssist/Realtime/Utils/VulnerabilityMapper.cs` | New `MapStatusWithoutVulnerabilities`. A package or image with no vulnerabilities and a graded Status (Critical, High, Medium, Low) now maps to Ok, which shows the green gutter and no Error List row. Before, it showed as a "Medium" finding with the text "No vulnerabilities found". Malicious and Unknown statuses are kept. |
+| G2 | `ast-visual-studio-extension-tests/.../VulnerabilityMapperTests.cs` | Two tests that expected the old behaviour were changed. New tests cover each graded status and the Malicious case. |
+
 ## 6. Behaviour
 
 | Scenario | Result |
