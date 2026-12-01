@@ -36,6 +36,7 @@ namespace ast_visual_studio_extension.CxPreferences
             this.cmbContainersTool = new System.Windows.Forms.ComboBox();
             this.severityGroupBox = new System.Windows.Forms.GroupBox();
             this.lblSeverityThreshold = new System.Windows.Forms.Label();
+            this.lblSeverityDescription = new System.Windows.Forms.Label();
             this.cmbSeverityThreshold = new System.Windows.Forms.ComboBox();
             this.spacerSeverity = new System.Windows.Forms.Panel();
             this.mcpGroupBox = new System.Windows.Forms.GroupBox();
@@ -241,13 +242,14 @@ namespace ast_visual_studio_extension.CxPreferences
             this.spacerSeverity.TabIndex = 16;
 
             // severityGroupBox
+            this.severityGroupBox.Controls.Add(this.lblSeverityDescription);
             this.severityGroupBox.Controls.Add(this.cmbSeverityThreshold);
             this.severityGroupBox.Controls.Add(this.lblSeverityThreshold);
             this.severityGroupBox.Dock = System.Windows.Forms.DockStyle.Top;
             this.severityGroupBox.Location = new System.Drawing.Point(0, 0);
             this.severityGroupBox.Name = "severityGroupBox";
             this.severityGroupBox.Padding = new System.Windows.Forms.Padding(8, 4, 8, 4);
-            this.severityGroupBox.Size = new System.Drawing.Size(100, 76);
+            this.severityGroupBox.Size = new System.Drawing.Size(100, 132);
             this.severityGroupBox.TabIndex = 6;
             this.severityGroupBox.TabStop = false;
             this.severityGroupBox.Text = "Checkmarx Realtime Scanners: Severity Threshold";
@@ -269,6 +271,15 @@ namespace ast_visual_studio_extension.CxPreferences
             this.cmbSeverityThreshold.Size = new System.Drawing.Size(20, 24);
             this.cmbSeverityThreshold.TabIndex = 1;
             this.cmbSeverityThreshold.SelectedIndexChanged += new System.EventHandler(this.CmbSeverityThreshold_SelectedIndexChanged);
+
+            // lblSeverityDescription: wraps, so it stays readable when the Options page is narrow
+            this.lblSeverityDescription.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
+            this.lblSeverityDescription.AutoSize = false;
+            this.lblSeverityDescription.ForeColor = System.Drawing.SystemColors.GrayText;
+            this.lblSeverityDescription.Location = new System.Drawing.Point(8, 76);
+            this.lblSeverityDescription.Name = "lblSeverityDescription";
+            this.lblSeverityDescription.Size = new System.Drawing.Size(20, 48);
+            this.lblSeverityDescription.TabIndex = 2;
 
             // --- MCP Group (FIXED SECTION) ---
             this.mcpGroupBox.Text = "Checkmarx: MCP";
@@ -396,6 +407,7 @@ namespace ast_visual_studio_extension.CxPreferences
         private System.Windows.Forms.ComboBox cmbContainersTool;
         private System.Windows.Forms.GroupBox severityGroupBox;
         private System.Windows.Forms.Label lblSeverityThreshold;
+        private System.Windows.Forms.Label lblSeverityDescription;
         private System.Windows.Forms.ComboBox cmbSeverityThreshold;
         private System.Windows.Forms.Panel spacerSeverity;
         private System.Windows.Forms.GroupBox mcpGroupBox;

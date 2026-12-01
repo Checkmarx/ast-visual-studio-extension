@@ -68,6 +68,35 @@ namespace ast_visual_studio_extension.CxWrapper.Models
             }
         }
 
+        /// <summary>
+        /// Helper text for the Settings page: which vulnerabilities the user will see at the given level.
+        /// "Info" shows everything, "Critical" only Critical, and every other level that level and the ones above it.
+        /// </summary>
+        public static string Describe(string level)
+        {
+            string normalized = Normalize(level);
+            int index = Array.IndexOf(Options, normalized);
+            string[] shown = new string[Options.Length - index];
+            Array.Copy(Options, index, shown, 0, shown.Length);
+
+            if (index == 0)
+                return "You will see all vulnerabilities: " + JoinLevels(shown) + ".";
+
+            if (shown.Length == 1)
+                return "You will see only " + shown[0] + " vulnerabilities.";
+
+            return "You will see " + JoinLevels(shown) + " vulnerabilities.";
+        }
+
+        // "Low, Medium, High and Critical"
+        private static string JoinLevels(string[] levels)
+        {
+            if (levels.Length == 1)
+                return levels[0];
+
+            return string.Join(", ", levels, 0, levels.Length - 1) + " and " + levels[levels.Length - 1];
+        }
+
         /// <summary>Normalizes a stored value to a valid dropdown entry (defaults to <see cref="Default"/>).</summary>
         public static string Normalize(string value)
         {

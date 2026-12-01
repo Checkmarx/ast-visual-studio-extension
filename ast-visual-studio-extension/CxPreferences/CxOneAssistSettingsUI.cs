@@ -324,6 +324,9 @@ namespace ast_visual_studio_extension.CxPreferences
 
         private void CmbSeverityThreshold_SelectedIndexChanged(object sender, EventArgs e)
         {
+            // Always refresh the helper text, including when the dropdown is set by code while logged out.
+            lblSeverityDescription.Text = SeverityThresholdOptions.Describe(cmbSeverityThreshold.SelectedItem?.ToString());
+
             if (cxOneAssistSettingsModule == null || !CxPreferencesUI.IsAuthenticated())
                 return;
             SyncAssistUiToModuleProperties();
