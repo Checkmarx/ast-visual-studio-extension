@@ -36,13 +36,13 @@ public bool AscaCheckBox { get; set; } = true;
         /// <summary>
         /// Realtime scanners severity threshold (Info, Low, Medium, High, Critical): only findings at or above it are shown.
         /// </summary>
-        public string SeverityThreshold { get; set; } = SeverityThresholdOptions.Default;
+        public string SeverityThreshold { get; set; } = SeverityThresholdOptions.DEFAULT_LEVEL;
 
         /// <summary>
         /// The threshold last loaded or applied, readable without the package (e.g. by the Ignored Findings tab).
         /// Updated on load and on Apply, never while the dropdown is only being edited.
         /// </summary>
-        internal static string CurrentSeverityThreshold { get; private set; } = SeverityThresholdOptions.Default;
+        internal static string CurrentSeverityThreshold { get; private set; } = SeverityThresholdOptions.DEFAULT_LEVEL;
 
         /// <summary>Raised on Apply when the Severity Threshold differs from the one in effect, just before <see cref="RealtimeAssistSettingsChanged"/>.</summary>
         internal static event EventHandler SeverityThresholdChanged;
@@ -312,7 +312,7 @@ public bool AscaCheckBox { get; set; } = true;
                 if (readOnlyStore.PropertyExists(UserPreferencesCollection, "SeverityThreshold"))
                 {
                     SeverityThreshold = SeverityThresholdOptions.Normalize(
-                        readOnlyStore.GetString(UserPreferencesCollection, "SeverityThreshold", SeverityThresholdOptions.Default));
+                        readOnlyStore.GetString(UserPreferencesCollection, "SeverityThreshold", SeverityThresholdOptions.DEFAULT_LEVEL));
                 }
             }
             catch (Exception ex)

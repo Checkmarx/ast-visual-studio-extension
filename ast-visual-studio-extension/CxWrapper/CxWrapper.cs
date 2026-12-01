@@ -137,6 +137,67 @@ namespace ast_visual_studio_extension.CxCLI
         }
 
         /// <summary>
+        /// Builds the arguments of an '&lt;engine&gt;-realtime' scan (oss, secrets, iac, containers).
+        /// </summary>
+        internal List<string> BuildRealtimeScanArguments(string realtimeCommand, string sourcePath, string ignoredFilePath, string engine, string severityThreshold)
+        {
+            List<string> arguments = new List<string>
+            {
+                CxConstants.CLI_SCAN_CMD,
+                realtimeCommand,
+                CxConstants.FLAG_SOURCE,
+                sourcePath
+            };
+
+            if (!string.IsNullOrEmpty(ignoredFilePath))
+            {
+                arguments.Add(CxConstants.FLAG_IGNORED_FILE_PATH);
+                arguments.Add(ignoredFilePath);
+            }
+
+            if (!string.IsNullOrEmpty(engine))
+            {
+                arguments.Add(CxConstants.FLAG_ENGINE);
+                arguments.Add(engine);
+            }
+
+            AddSeverityThreshold(arguments, severityThreshold);
+            return arguments;
+        }
+
+        /// <summary>
+        /// Builds the arguments of 'cx scan asca'. The severity threshold applies to file scans only.
+        /// </summary>
+        internal List<string> BuildAscaArguments(string fileSource, bool ascaLatestVersion, string severityThreshold)
+        {
+            if (string.IsNullOrWhiteSpace(fileSource))
+            {
+                return new List<string>
+                {
+                    CxConstants.CLI_SCAN_CMD,
+                    CxConstants.CLI_ASCA_CMD,
+                    CxConstants.FLAG_ASCA_LATEST_VERSION
+                };
+            }
+
+            List<string> arguments = new List<string>
+            {
+                CxConstants.CLI_SCAN_CMD,
+                CxConstants.CLI_ASCA_CMD,
+                CxConstants.FLAG_FILE_SOURCE,
+                fileSource
+            };
+
+            if (ascaLatestVersion)
+            {
+                arguments.Add(CxConstants.FLAG_ASCA_LATEST_VERSION);
+            }
+
+            AddSeverityThreshold(arguments, severityThreshold);
+            return arguments;
+        }
+
+        /// <summary>
         /// Scan file with ASCA
         /// </summary>
         /// <param name="fileSource">Source file path</param>
@@ -146,34 +207,7 @@ namespace ast_visual_studio_extension.CxCLI
         {
             LogInfoNeutralized(string.Format(CxConstants.LOG_RUNNING_ASCA_SCAN_CMD, fileSource));
 
-            List<string> arguments;
-
-            if (string.IsNullOrWhiteSpace(fileSource))
-            {
-                arguments = new List<string>
-                {
-                    CxConstants.CLI_SCAN_CMD,
-                    CxConstants.CLI_ASCA_CMD,
-                    CxConstants.FLAG_ASCA_LATEST_VERSION
-                };
-            }
-            else
-            {
-                arguments = new List<string>
-                {
-                    CxConstants.CLI_SCAN_CMD,
-                    CxConstants.CLI_ASCA_CMD,
-                    CxConstants.FLAG_FILE_SOURCE,
-                    fileSource
-                };
-
-                if (ascaLatestVersion)
-                {
-                    arguments.Add(CxConstants.FLAG_ASCA_LATEST_VERSION);
-                }
-
-                AddSeverityThreshold(arguments, severityThreshold);
-            }
+            List<string> arguments = BuildAscaArguments(fileSource, ascaLatestVersion, severityThreshold);
 
             // Note: --agent flag is automatically added by ExecuteCliCommand
 
@@ -207,21 +241,7 @@ namespace ast_visual_studio_extension.CxCLI
             LogInfoNeutralized(CxConstants.LOG_RUNNING_OSS_REALTIME_SCAN_CMD);
             LogInfoNeutralized($"Source: {sourcePath}, IgnoredFilePath: {ignoredFilePath ?? "none"}");
 
-            List<string> arguments = new List<string>
-            {
-                CxConstants.CLI_SCAN_CMD,
-                CxConstants.CLI_OSS_REALTIME_CMD,
-                CxConstants.FLAG_SOURCE,
-                sourcePath
-            };
-
-            if (!string.IsNullOrEmpty(ignoredFilePath))
-            {
-                arguments.Add(CxConstants.FLAG_IGNORED_FILE_PATH);
-                arguments.Add(ignoredFilePath);
-            }
-
-            AddSeverityThreshold(arguments, severityThreshold);
+            List<string> arguments = BuildRealtimeScanArguments(CxConstants.CLI_OSS_REALTIME_CMD, sourcePath, ignoredFilePath, null, severityThreshold);
 
             string result = ExecuteCliCommand(arguments, Execution.CheckValidJSONString);
 
@@ -257,21 +277,7 @@ namespace ast_visual_studio_extension.CxCLI
             LogInfoNeutralized(CxConstants.LOG_RUNNING_SECRETS_REALTIME_SCAN_CMD);
             LogInfoNeutralized($"Source: {sourcePath}, IgnoredFilePath: {ignoredFilePath ?? "none"}");
 
-            List<string> arguments = new List<string>
-            {
-                CxConstants.CLI_SCAN_CMD,
-                CxConstants.CLI_SECRETS_REALTIME_CMD,
-                CxConstants.FLAG_SOURCE,
-                sourcePath
-            };
-
-            if (!string.IsNullOrEmpty(ignoredFilePath))
-            {
-                arguments.Add(CxConstants.FLAG_IGNORED_FILE_PATH);
-                arguments.Add(ignoredFilePath);
-            }
-
-            AddSeverityThreshold(arguments, severityThreshold);
+            List<string> arguments = BuildRealtimeScanArguments(CxConstants.CLI_SECRETS_REALTIME_CMD, sourcePath, ignoredFilePath, null, severityThreshold);
 
             string result = ExecuteCliCommand(arguments, Execution.CheckValidJSONString);
 
@@ -323,27 +329,7 @@ namespace ast_visual_studio_extension.CxCLI
             LogInfoNeutralized(CxConstants.LOG_RUNNING_IAC_REALTIME_SCAN_CMD);
             LogInfoNeutralized($"Source: {sourcePath}, IgnoredFilePath: {ignoredFilePath ?? "none"}, Engine: {engine ?? "default"}");
 
-            List<string> arguments = new List<string>
-            {
-                CxConstants.CLI_SCAN_CMD,
-                CxConstants.CLI_IAC_REALTIME_CMD,
-                CxConstants.FLAG_SOURCE,
-                sourcePath
-            };
-
-            if (!string.IsNullOrEmpty(ignoredFilePath))
-            {
-                arguments.Add(CxConstants.FLAG_IGNORED_FILE_PATH);
-                arguments.Add(ignoredFilePath);
-            }
-
-            if (!string.IsNullOrEmpty(engine))
-            {
-                arguments.Add(CxConstants.FLAG_ENGINE);
-                arguments.Add(engine);
-            }
-
-            AddSeverityThreshold(arguments, severityThreshold);
+            List<string> arguments = BuildRealtimeScanArguments(CxConstants.CLI_IAC_REALTIME_CMD, sourcePath, ignoredFilePath, engine, severityThreshold);
 
             string result = ExecuteCliCommand(arguments, Execution.CheckValidJSONString);
 
@@ -498,21 +484,7 @@ namespace ast_visual_studio_extension.CxCLI
             LogInfoNeutralized(CxConstants.LOG_RUNNING_CONTAINERS_REALTIME_SCAN_CMD);
             LogInfoNeutralized($"Source: {sourcePath}, IgnoredFilePath: {ignoredFilePath ?? "none"}");
 
-            List<string> arguments = new List<string>
-            {
-                CxConstants.CLI_SCAN_CMD,
-                CxConstants.CLI_CONTAINERS_REALTIME_CMD,
-                CxConstants.FLAG_SOURCE,
-                sourcePath
-            };
-
-            if (!string.IsNullOrEmpty(ignoredFilePath))
-            {
-                arguments.Add(CxConstants.FLAG_IGNORED_FILE_PATH);
-                arguments.Add(ignoredFilePath);
-            }
-
-            AddSeverityThreshold(arguments, severityThreshold);
+            List<string> arguments = BuildRealtimeScanArguments(CxConstants.CLI_CONTAINERS_REALTIME_CMD, sourcePath, ignoredFilePath, null, severityThreshold);
 
             // Do not use CheckValidJSONString: it parses each stdout line in isolation. The CLI can emit
             // pretty-printed or multi-line JSON; line-by-line validation drops the payload and breaks the scan.

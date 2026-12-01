@@ -9,10 +9,13 @@ namespace ast_visual_studio_extension.CxWrapper.Models
     public static class SeverityThresholdOptions
     {
         /// <summary>Level used when the user has not chosen one yet.</summary>
-        public const string Default = "High";
+        public const string DEFAULT_LEVEL = "High";
 
         /// <summary>Dropdown entries, lowest severity first. Choosing "Info" shows everything.</summary>
-        public static readonly string[] Options = { "Info", "Low", "Medium", "High", "Critical" };
+        private static readonly string[] OptionValues = { "Info", "Low", "Medium", "High", "Critical" };
+
+        /// <summary>Dropdown entries, lowest severity first. Returns a copy, so callers cannot change the shared list.</summary>
+        public static string[] Options => (string[])OptionValues.Clone();
 
         /// <summary>
         /// Returns the CLI value for a dropdown/config value, or null when no threshold applies
@@ -24,7 +27,7 @@ namespace ast_visual_studio_extension.CxWrapper.Models
                 return null;
 
             string trimmed = value.Trim();
-            foreach (string option in Options)
+            foreach (string option in OptionValues)
             {
                 if (option.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
                     return option.ToLowerInvariant();
@@ -75,9 +78,9 @@ namespace ast_visual_studio_extension.CxWrapper.Models
         public static string Describe(string level)
         {
             string normalized = Normalize(level);
-            int index = Array.IndexOf(Options, normalized);
-            string[] shown = new string[Options.Length - index];
-            Array.Copy(Options, index, shown, 0, shown.Length);
+            int index = Array.IndexOf(OptionValues, normalized);
+            string[] shown = new string[OptionValues.Length - index];
+            Array.Copy(OptionValues, index, shown, 0, shown.Length);
 
             if (index == 0)
                 return "You will see all vulnerabilities: " + JoinLevels(shown) + ".";
@@ -97,20 +100,20 @@ namespace ast_visual_studio_extension.CxWrapper.Models
             return string.Join(", ", levels, 0, levels.Length - 1) + " and " + levels[levels.Length - 1];
         }
 
-        /// <summary>Normalizes a stored value to a valid dropdown entry (defaults to <see cref="Default"/>).</summary>
+        /// <summary>Normalizes a stored value to a valid dropdown entry (defaults to <see cref="DEFAULT_LEVEL"/>).</summary>
         public static string Normalize(string value)
         {
             string cli = ToCliValue(value);
             if (cli == null)
-                return Default;
+                return DEFAULT_LEVEL;
 
-            foreach (string option in Options)
+            foreach (string option in OptionValues)
             {
                 if (option.Equals(cli, StringComparison.OrdinalIgnoreCase))
                     return option;
             }
 
-            return Default;
+            return DEFAULT_LEVEL;
         }
     }
 }

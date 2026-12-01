@@ -158,9 +158,9 @@ Only a threshold change rescans all open documents. A normal Apply, login or res
 
 | Test | Status |
 |---|---|
-| `SeverityThresholdOptionsTests` (new): value mapping, the default, invalid input, injection attempt, `CxConfig` default. 40 passing. | Done |
+| `SeverityThresholdOptionsTests` (new): value mapping, the default, invalid input, injection attempt, `CxConfig` default. the editable-list guard, the helper text. | Done |
 | Manual CLI check (see section 3) | Done |
-| Wrapper unit tests that `--severity-threshold <level>` is added per scanner, explicit value beats config, and an unset value adds nothing | Not done |
+| `CxWrapperSeverityThresholdArgumentsTests` (new): for OSS, Secrets, IaC, Containers and ASCA, the `--severity-threshold <level>` argument is added, an explicit value beats the configured one, and an unset or invalid value adds nothing. The wrapper builds the arguments in `BuildRealtimeScanArguments` and `BuildAscaArguments`, so no cx.exe is run. | Done |
 | Integration test with a real scan and a threshold, next to `OssRealtimeTest.cs` | Not done |
 | Manual test in Visual Studio (see section 10) | Not done |
 

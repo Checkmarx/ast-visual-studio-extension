@@ -98,10 +98,20 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         }
 
         [Fact]
+        public void Options_ReturnsACopy_SoCallersCannotChangeTheSharedList()
+        {
+            string[] options = SeverityThresholdOptions.Options;
+            options[0] = "changed";
+
+            Assert.Equal("Info", SeverityThresholdOptions.Options[0]);
+            Assert.Equal("High", SeverityThresholdOptions.Normalize("High"));
+        }
+
+        [Fact]
         public void Default_IsHigh()
         {
-            Assert.Equal("High", SeverityThresholdOptions.Default);
-            Assert.Contains(SeverityThresholdOptions.Default, SeverityThresholdOptions.Options);
+            Assert.Equal("High", SeverityThresholdOptions.DEFAULT_LEVEL);
+            Assert.Contains(SeverityThresholdOptions.DEFAULT_LEVEL, SeverityThresholdOptions.Options);
         }
 
         [Fact]

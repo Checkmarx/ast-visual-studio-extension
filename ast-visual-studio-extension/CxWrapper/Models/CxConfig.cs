@@ -16,7 +16,7 @@ namespace ast_visual_studio_extension.CxWrapper.Models
         public bool IacEnabled { get; set; } = false;
 
         /// <summary>
-        /// Realtime scanners severity threshold (All, Critical, High, Medium, Low). Null/empty means All.
+        /// Lowest severity the realtime scanners return (Info, Low, Medium, High, Critical). Null or empty sends no threshold to the CLI.
         /// </summary>
         public string SeverityThreshold { get; set; }
 
