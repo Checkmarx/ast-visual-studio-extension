@@ -85,7 +85,7 @@ All paths are under `ast-visual-studio-extension/`.
 | P4 | `CxExtension/Utils/CxUtils.cs` | `GetCxWrapper(package, type)` copies the confirmed level (`CxOneAssistSettingsModule.CurrentSeverityThreshold`, set on page load and on OK) into the `CxConfig`, not the dropdown value, so a scan never uses a level the user may still cancel. All five realtime scanners build their wrapper here, so one change covers them. |
 | P5 | `CxPreferences/CxOneAssistSettingsModule.cs` | New internal event `SeverityThresholdChanged`, raised on Apply when the level differs from the one in effect, just before `RealtimeAssistSettingsChanged`. |
 | P6 | `CxExtension/CxWindowPackage.cs` | Turns that event into a one-shot flag and passes it to `ResyncFromPersistedSettingsAsync(..., rescanAllOpenDocuments)`. |
-| P7 | `CxExtension/CxAssist/Realtime/RealtimeScannerHost.cs`, `RealtimeScannerOrchestrator.cs` | `TriggerFullRescanAsync` takes `rescanAllOpenDocuments`. New `TriggerOpenDocumentsScanAsync` sends every open document (active first) to every scanner; each scanner skips files it does not handle. |
+| P7 | `CxExtension/CxAssist/Realtime/RealtimeScannerHost.cs`, `RealtimeScannerOrchestrator.cs` | `TriggerFullRescanAsync` takes `rescanAllOpenDocuments`. New `TriggerOpenDocumentsScanAsync` sends every open document (active first) to every scanner; each scanner skips files it does not handle. A failure on one file or scanner is logged and does not stop the rest. The sweep runs in the background after the gate is released, and stops as soon as the scanners are stopped or replaced (for example on logout). |
 
 **Unchanged on purpose:** scanner services, `CxAssistDisplayCoordinator`, `CxAssistErrorListSync` and the editor tag providers. They only see findings that passed the CLI filter.
 
@@ -108,7 +108,7 @@ With a threshold, the CLI still returns an OSS package or container image whose 
 
 | # | File | Change |
 |---|---|---|
-| G1 | `CxExtension/CxAssist/Realtime/Utils/VulnerabilityMapper.cs` | New `MapStatusWithoutVulnerabilities`. A package or image with no vulnerabilities and a graded Status (Critical, High, Medium, Low) now maps to Ok, which shows the green gutter and no Error List row. Before, it showed as a "Medium" finding with the text "No vulnerabilities found". Malicious and Unknown statuses are kept. |
+| G1 | `CxExtension/CxAssist/Realtime/Utils/VulnerabilityMapper.cs`, `OssService.cs`, `ContainersService.cs` | `FromOss` and `FromContainers` take the confirmed threshold. A package or image with no vulnerabilities is mapped to Ok (green gutter, no Error List row) only when a threshold is set and its Status is below it. With no threshold, or a Status at or above it, the Status severity is kept, so a real risk is never hidden by an empty list. Malicious and Unknown are always kept. Before, it showed as a "Medium" finding with the text "No vulnerabilities found". |
 | G2 | `ast-visual-studio-extension-tests/.../VulnerabilityMapperTests.cs` | Two tests that expected the old behaviour were changed. New tests cover each graded status and the Malicious case. |
 
 ## 6. Behaviour

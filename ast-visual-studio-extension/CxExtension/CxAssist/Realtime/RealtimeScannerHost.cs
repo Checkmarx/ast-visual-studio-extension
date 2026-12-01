@@ -174,6 +174,29 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime
         }
 
         /// <summary>
+        /// Rescans every open document in the background. It is not awaited, so the gate (which logout, login and
+        /// settings changes also need) is released straight away. The sweep stops as soon as these scanners are
+        /// stopped or replaced, so it never keeps scanning after logout.
+        /// </summary>
+        private static void StartOpenDocumentsRescan(RealtimeScannerOrchestrator orchestrator)
+        {
+            if (orchestrator == null)
+                return;
+
+            _ = ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+            {
+                try
+                {
+                    await orchestrator.TriggerOpenDocumentsScanAsync(() => ReferenceEquals(_orchestrator, orchestrator));
+                }
+                catch (Exception ex)
+                {
+                    OutputPaneWriter.WriteError($"Realtime scanner rescan of open documents failed: {ex.Message}");
+                }
+            });
+        }
+
+        /// <summary>
         /// Internal trigger without acquiring gate (for use by callers that already hold the gate).
         /// Prevents deadlock when called from ReinitializeAsync which already holds Gate.
         /// </summary>
@@ -186,7 +209,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime
             {
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                 if (rescanAllOpenDocuments)
-                    await _orchestrator.TriggerOpenDocumentsScanAsync();
+                    StartOpenDocumentsRescan(_orchestrator);
                 else
                     await _orchestrator.TriggerCurrentDocumentScanAsync();
                 // OSS manifest sweep is started from OssService.InitializeAsync (JetBrains scanAllManifestFilesInFolder).

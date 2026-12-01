@@ -1,3 +1,4 @@
+using ast_visual_studio_extension.CxPreferences;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core.Models;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Base;
@@ -112,7 +113,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Containers
                 int imageCount = results.Images.Count;
                 OutputPaneWriter.WriteLine($"{ScannerName} scanner: {imageCount} image(s) with vulnerabilities — {Path.GetFileName(sourceFilePath)}");
 
-                var mappedResults = VulnerabilityMapper.FromContainers(results.Images, sourceFilePath);
+                var mappedResults = VulnerabilityMapper.FromContainers(results.Images, sourceFilePath, CxOneAssistSettingsModule.CurrentSeverityThreshold);
                 CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults);
                 return mappedResults.Count;
             }
