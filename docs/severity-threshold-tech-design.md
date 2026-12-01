@@ -69,7 +69,7 @@ All paths are under `ast-visual-studio-extension/`.
 | W3 | `CxWrapper/Models/CxConfig.cs` | New `SeverityThreshold` property (string, default null). |
 | W4 | `CxWrapper/CxWrapper.cs` | New private `AddSeverityThreshold(args, value)`. An explicit value wins, otherwise `cxConfig.SeverityThreshold` is used. Nothing is added when the result is null. |
 | W5 | `CxWrapper/CxWrapper.cs` | Optional last parameter `severityThreshold` on `OssRealtimeScan`, `SecretsRealtimeScan`, `IacRealtimeScan`, `ContainersRealtimeScan`, `ScanAsca` and their `Async` versions. Each calls `AddSeverityThreshold`. Existing callers still compile. |
-| W6 | `CxWrapper/Resources/cx.exe` | Replaced with a build that supports the flag. |
+| W6 | `CxWrapper/Resources/cx.exe` | **Not changed in this branch.** The supplied test build is 114 MB, over GitHub's 100 MB file limit, so it is not committed. A released CLI that supports `--severity-threshold` must replace the bundled one before this feature works (see section 10). |
 | W7 | `ast-visual-studio-extension.csproj` | Added `Compile Include` for the new file (old-style project). |
 
 **Security:** only the four known level names can become a CLI argument. Any other value is dropped. This is covered by a test using the input `high --apikey x`.
@@ -179,4 +179,4 @@ Only a threshold change rescans all open documents. A normal Apply, login or res
 - **Malicious packages and images** always appear (CLI behaviour). Make sure the UI text does not promise otherwise.
 - **Error List category** is always Error, so severity is visible only in the row text. This is existing behaviour.
 - **Tests:** the pending wrapper and integration tests are listed in section 9.
-- **cx.exe version:** the supplied build reports its version as `dev`. Before release, `Resources/cx.exe` should be a released CLI version. `.github/scripts/update_cli.sh` and `checkmarx-ast-cli.version` handle this.
+- **CLI bump required (blocks merge):** the bundled `Resources/cx.exe` does not know `--severity-threshold`, and with the default level (High) every realtime scan sends it, so realtime scanning fails until the bundled CLI is replaced with a released version that supports it. Use `.github/scripts/update_cli.sh` and `checkmarx-ast-cli.version`. The behaviour in this document was verified with a local test build of the CLI.
