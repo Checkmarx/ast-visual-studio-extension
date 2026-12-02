@@ -23,7 +23,7 @@ Users can choose a minimum severity in **Tools > Options > Checkmarx One > Check
 
 ## 3. Design decision
 
-The CLI already supports `--severity-threshold <critical|high|medium|low|info>` on all five realtime commands. Verified with the supplied cx.exe:
+The CLI already supports `--severity-threshold <critical|high|medium|low|info>` on all five realtime commands. Verified with CLI **2.3.73**, the version now bundled in `Resources/cx.exe` (recorded in `checkmarx-ast-cli.version`):
 
 | Scanner | CLI command |
 |---|---|
@@ -69,7 +69,7 @@ All paths are under `ast-visual-studio-extension/`.
 | W3 | `CxWrapper/Models/CxConfig.cs` | New `SeverityThreshold` property (string, default null). |
 | W4 | `CxWrapper/CxWrapper.cs` | New private `AddSeverityThreshold(args, value)`. An explicit value wins, otherwise `cxConfig.SeverityThreshold` is used. Nothing is added when the result is null. |
 | W5 | `CxWrapper/CxWrapper.cs` | Optional last parameter `severityThreshold` on `OssRealtimeScan`, `SecretsRealtimeScan`, `IacRealtimeScan`, `ContainersRealtimeScan`, `ScanAsca` and their `Async` versions. Each calls `AddSeverityThreshold`. Existing callers still compile. |
-| W6 | `CxWrapper/Resources/cx.exe` | **Not changed in this branch.** The supplied test build is 114 MB, over GitHub's 100 MB file limit, so it is not committed. A released CLI that supports `--severity-threshold` must replace the bundled one before this feature works (see section 10). |
+| W6 | `CxWrapper/Resources/cx.exe`, `checkmarx-ast-cli.version` | Bumped from 2.3.69 to the released CLI **2.3.73**, which accepts `--severity-threshold`. The earlier 2.3.69 rejected the flag (`unknown flag`), so every realtime scan failed once a threshold was set. |
 | W7 | `ast-visual-studio-extension.csproj` | Added `Compile Include` for the new file (old-style project). |
 
 **Security:** only the four known level names can become a CLI argument. Any other value is dropped. This is covered by a test using the input `high --apikey x`.
@@ -91,7 +91,7 @@ All paths are under `ast-visual-studio-extension/`.
 
 ### 5.3 Ignored Findings tab (epic AST-195862, UI change 2)
 
-Requirement: with the threshold at High, Medium and Low ignored findings are hidden from the Ignored Findings tab. They must **not** be deleted from the ignore file (`<solution>/.vscode/.checkmarxIgnored`). They only disappear from the UI, and come back when the threshold is lowered, with no need to ignore them again.
+Requirement: with the threshold at High, Medium and Low ignored findings are hidden from the Ignored Findings tab. They must **not** be deleted from the ignore file (`<solution>/.vs/.checkmarxIgnored`). They only disappear from the UI, and come back when the threshold is lowered, with no need to ignore them again.
 
 | # | File | Change |
 |---|---|---|
@@ -105,7 +105,7 @@ Requirement: with the threshold at High, Medium and Low ignored findings are hid
 
 ### 5.4 Items filtered out by the CLI (green gutter)
 
-With a threshold, the CLI still returns an OSS package or container image whose findings were all filtered out. It keeps the Status of the worst finding (for example "Medium") but sends an empty vulnerability list. Checked with the new cx.exe on a `package.json` at `--severity-threshold critical`: `express` came back with Status "Medium" and no vulnerabilities.
+With a threshold, an OSS package or container image whose findings were all filtered out may come back with the Status of its worst finding (for example "Medium") and an empty vulnerability list. That case is shown as cleared (Ok). CLI **2.3.73** behaves differently on OSS: checked on a `package.json` at `--severity-threshold critical`, packages with only lower-severity findings (`express`, `jquery`, `on-headers`) were left out of the result entirely, so nothing is returned for them and no cleared item is shown. The empty-list mapping is kept because other CLI versions or scanners can still return it.
 
 | # | File | Change |
 |---|---|---|
@@ -180,4 +180,5 @@ Only a threshold change rescans all open documents. A normal Apply, login or res
 - **Malicious packages and images** always appear (CLI behaviour). Make sure the UI text does not promise otherwise.
 - **Error List category** is always Error, so severity is visible only in the row text. This is existing behaviour.
 - **Tests:** the pending wrapper and integration tests are listed in section 9.
-- **CLI bump required (blocks merge):** the bundled `Resources/cx.exe` does not know `--severity-threshold`, and with the default level (High) every realtime scan sends it, so realtime scanning fails until the bundled CLI is replaced with a released version that supports it. Use `.github/scripts/update_cli.sh` and `checkmarx-ast-cli.version`. The behaviour in this document was verified with a local test build of the CLI.
+- **Bundled CLI version:** `Resources/cx.exe` and `checkmarx-ast-cli.version` are now **2.3.73**. Older CLIs (2.3.69 and earlier) do not know `--severity-threshold`, and with the default level (High) every realtime scan sends it, so the bundled CLI must never go back below a version that supports the flag. `.github/scripts/update_cli.sh` and the `update-cli` workflow handle later bumps.
+- **Filtered-out packages (CLI 2.3.73):** when a threshold hides every finding of an OSS package, the CLI leaves that package out of the result instead of returning it with an empty list. The ignore-file cleanup (item I5 in section 5.3) therefore has to skip entries below the threshold, or those entries would be deleted. This was reproduced in manual testing before the fix.
