@@ -368,7 +368,8 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore
         /// Removes ASCA ignore entries for <paramref name="filePath"/> whose ProblematicLine is no longer
         /// found in <paramref name="freshAscaFindings"/> (JetBrains <c>removeIgnoreEntriesForFileIfEmpty</c> parity).
         /// </summary>
-        public static void RemoveIgnoreEntriesForFileIfEmpty(string filePath, IEnumerable<Vulnerability> freshAscaFindings)
+        /// <param name="severityThreshold">Entries below this confirmed threshold are never removed (see <see cref="IgnoreFileManager.PruneStaleFileReferences"/>).</param>
+        public static void RemoveIgnoreEntriesForFileIfEmpty(string filePath, IEnumerable<Vulnerability> freshAscaFindings, string severityThreshold = null)
         {
             if (string.IsNullOrEmpty(filePath) || !IgnoreFileManager.IsInitialized) return;
             string relativePath = IgnoreFileManager.NormalizePath(filePath);
@@ -383,7 +384,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore
                     : TryReadTrimmedLine(v.FilePath, v.LineNumber);
                 if (!string.IsNullOrEmpty(line)) stillPresentLines.Add(line);
             }
-            bool changed = IgnoreFileManager.PruneStaleFileReferences(relativePath, stillPresentLines);
+            bool changed = IgnoreFileManager.PruneStaleFileReferences(relativePath, stillPresentLines, severityThreshold);
             if (changed)
                 CxAssistOutputPane.WriteToOutputPane($"RTS-Ignore: Pruned stale ignore entries for file: {relativePath}");
         }
@@ -394,7 +395,11 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore
         /// Removes entries whose key no longer appears in the scan results for this file.
         /// JetBrains parity: <c>updateLineNumbersForIgnoredEntries</c>.
         /// </summary>
-        public static void UpdateLineNumbersForIgnoredEntries(string filePath, ScannerType scanner, IEnumerable<Vulnerability> freshFindings)
+        /// <param name="severityThreshold">
+        /// The confirmed Severity Threshold. Entries below it are skipped entirely: they are missing from the scan
+        /// results because the CLI filtered them out, so they must stay in the ignore file as they are.
+        /// </param>
+        public static void UpdateLineNumbersForIgnoredEntries(string filePath, ScannerType scanner, IEnumerable<Vulnerability> freshFindings, string severityThreshold = null)
         {
             if (string.IsNullOrEmpty(filePath) || !IgnoreFileManager.IsInitialized) return;
             if (scanner == ScannerType.ASCA) return; // ASCA uses ProblematicLine matching instead
@@ -420,6 +425,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore
             {
                 var entry = kv.Value;
                 if (entry?.Type != scanner) continue;
+                if (!ast_visual_studio_extension.CxWrapper.Models.SeverityThresholdOptions.MeetsThreshold(entry.Severity, severityThreshold)) continue;
 
                 if (scanKeyToLine.TryGetValue(kv.Key, out int newLine))
                 {

@@ -99,8 +99,9 @@ Requirement: with the threshold at High, Medium and Low ignored findings are hid
 | I2 | `CxPreferences/CxOneAssistSettingsModule.cs` | New static `CurrentSeverityThreshold`, set when the page loads and on Apply. It lets the tab read the threshold without the package. |
 | I3 | `CxExtension/CxAssist/UI/IgnoredFindingsWindow/CxAssistIgnoredFindingsControl.xaml.cs` | `Refresh()` skips entries that fail `MeetsThreshold`. The control also listens to `RealtimeAssistSettingsChanged` and refreshes when settings are applied. |
 | I4 | `CxExtension/CxWindowControl.xaml.cs` | Loads the Assist settings page in the constructor, so the threshold is known before the tab builds its list. |
+| I5 | `Realtime/Ignore/IgnoreManager.cs`, `IgnoreFileManager.cs`, `Core/CxAssistDisplayCoordinator.cs` | After every scan the existing line tracking deletes ignore entries whose finding is missing from the scan results. With a threshold the CLI no longer returns lower-severity findings, so their entries looked stale and were removed from `.checkmarxIgnored`. `UpdateLineNumbersForIgnoredEntries`, `RemoveIgnoreEntriesForFileIfEmpty` and `PruneStaleFileReferences` now take the confirmed threshold and skip entries whose severity is below it. Entries at or above the threshold, without a severity, or Malicious are cleaned up as before. |
 
-**What is not touched:** `IgnoreFileManager`, `IgnoreManager` and the ignore file are unchanged, so nothing is deleted. The tab's badge count follows the filtered list. The tab's own severity filter buttons still work on top of the threshold.
+**Nothing is deleted:** the ignore file is only read for the tab. The stale-entry cleanup that runs after scans (I5) skips entries below the threshold, so they stay in the file as they are. The tab's badge count follows the filtered list. The tab's own severity filter buttons still work on top of the threshold.
 
 ### 5.4 Items filtered out by the CLI (green gutter)
 

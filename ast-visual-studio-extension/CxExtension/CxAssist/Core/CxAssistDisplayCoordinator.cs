@@ -574,12 +574,13 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             {
                 // ASCA: match by ProblematicLine content (survives line shifts).
                 IgnoreManager.UpdateLineNumbersForFile(filePath, incoming);
-                IgnoreManager.RemoveIgnoreEntriesForFileIfEmpty(filePath, incoming);
+                IgnoreManager.RemoveIgnoreEntriesForFileIfEmpty(filePath, incoming, ast_visual_studio_extension.CxPreferences.CxOneAssistSettingsModule.CurrentSeverityThreshold);
             }
             else
             {
                 // OSS/Secrets/IaC/Containers: match by key, update line, remove stale entries.
-                IgnoreManager.UpdateLineNumbersForIgnoredEntries(filePath, scanner, incoming);
+                // Entries below the Severity Threshold are never removed: the CLI simply no longer returns them.
+                IgnoreManager.UpdateLineNumbersForIgnoredEntries(filePath, scanner, incoming, ast_visual_studio_extension.CxPreferences.CxOneAssistSettingsModule.CurrentSeverityThreshold);
             }
 
             CxAssistOutputPane.WriteToOutputPane(string.Format(CxAssistConstants.DECORATING_UI_FOR_FILE, mergedForUi.Count, filePath));
