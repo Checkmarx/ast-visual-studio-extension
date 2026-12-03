@@ -85,13 +85,13 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         }
 
         [Theory]
-        [InlineData("Info", "You will see all vulnerabilities: Info, Low, Medium, High and Critical.")]
-        [InlineData("Low", "You will see Low, Medium, High and Critical vulnerabilities.")]
-        [InlineData("Medium", "You will see Medium, High and Critical vulnerabilities.")]
-        [InlineData("High", "You will see High and Critical vulnerabilities.")]
-        [InlineData("Critical", "You will see only Critical vulnerabilities.")]
-        [InlineData("high", "You will see High and Critical vulnerabilities.")]
-        [InlineData(null, "You will see High and Critical vulnerabilities.")]
+        [InlineData("Info", "Realtime scanners will report Critical, High, Medium, Low & Info vulnerabilities. Malicious packages are always reported.")]
+        [InlineData("Low", "Realtime scanners will report Critical, High, Medium & Low vulnerabilities. Malicious packages are always reported.")]
+        [InlineData("Medium", "Realtime scanners will report Critical, High & Medium vulnerabilities. Malicious packages are always reported.")]
+        [InlineData("High", "Realtime scanners will report Critical & High vulnerabilities. Malicious packages are always reported.")]
+        [InlineData("Critical", "Realtime scanners will report Critical vulnerabilities. Malicious packages are always reported.")]
+        [InlineData("high", "Realtime scanners will report Critical & High vulnerabilities. Malicious packages are always reported.")]
+        [InlineData(null, "Realtime scanners will report Critical & High vulnerabilities. Malicious packages are always reported.")]
         public void Describe_ListsWhatTheUserWillSee(string level, string expected)
         {
             Assert.Equal(expected, SeverityThresholdOptions.Describe(level));

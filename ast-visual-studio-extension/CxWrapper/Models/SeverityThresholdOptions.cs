@@ -72,8 +72,8 @@ namespace ast_visual_studio_extension.CxWrapper.Models
         }
 
         /// <summary>
-        /// Helper text for the Settings page: which vulnerabilities the user will see at the given level.
-        /// "Info" shows everything, "Critical" only Critical, and every other level that level and the ones above it.
+        /// Helper text for the Settings page: which vulnerabilities the realtime scanners report at the given level.
+        /// Levels are listed from the most severe down to the chosen one, and Malicious packages are always reported.
         /// </summary>
         public static string Describe(string level)
         {
@@ -81,23 +81,18 @@ namespace ast_visual_studio_extension.CxWrapper.Models
             int index = Array.IndexOf(OptionValues, normalized);
             string[] shown = new string[OptionValues.Length - index];
             Array.Copy(OptionValues, index, shown, 0, shown.Length);
+            Array.Reverse(shown);
 
-            if (index == 0)
-                return "You will see all vulnerabilities: " + JoinLevels(shown) + ".";
-
-            if (shown.Length == 1)
-                return "You will see only " + shown[0] + " vulnerabilities.";
-
-            return "You will see " + JoinLevels(shown) + " vulnerabilities.";
+            return "Realtime scanners will report " + JoinLevels(shown) + " vulnerabilities. Malicious packages are always reported.";
         }
 
-        // "Low, Medium, High and Critical"
+        // "Critical, High, Medium & Low"
         private static string JoinLevels(string[] levels)
         {
             if (levels.Length == 1)
                 return levels[0];
 
-            return string.Join(", ", levels, 0, levels.Length - 1) + " and " + levels[levels.Length - 1];
+            return string.Join(", ", levels, 0, levels.Length - 1) + " & " + levels[levels.Length - 1];
         }
 
         /// <summary>Normalizes a stored value to a valid dropdown entry (defaults to <see cref="DEFAULT_LEVEL"/>).</summary>

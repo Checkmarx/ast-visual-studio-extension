@@ -249,24 +249,26 @@ namespace ast_visual_studio_extension.CxPreferences
             this.severityGroupBox.Location = new System.Drawing.Point(0, 0);
             this.severityGroupBox.Name = "severityGroupBox";
             this.severityGroupBox.Padding = new System.Windows.Forms.Padding(8, 4, 8, 4);
-            this.severityGroupBox.Size = new System.Drawing.Size(100, 132);
+            this.severityGroupBox.Size = new System.Drawing.Size(100, 164);
             this.severityGroupBox.TabIndex = 6;
             this.severityGroupBox.TabStop = false;
             this.severityGroupBox.Text = "Checkmarx Realtime Scanners: Severity Threshold";
 
             // lblSeverityThreshold
-            this.lblSeverityThreshold.AutoSize = true;
+            this.lblSeverityThreshold.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
+            this.lblSeverityThreshold.AutoSize = false;
             this.lblSeverityThreshold.Location = new System.Drawing.Point(8, 20);
             this.lblSeverityThreshold.Name = "lblSeverityThreshold";
+            this.lblSeverityThreshold.Size = new System.Drawing.Size(20, 48);
             this.lblSeverityThreshold.TabIndex = 0;
-            this.lblSeverityThreshold.Text = "Show only vulnerabilities at or above this severity level.";
+            this.lblSeverityThreshold.Text = "Choose the lowest severity that the realtime scanners should report. Vulnerabilities at this severity and above are included. Default: High.";
 
             // cmbSeverityThreshold
             this.cmbSeverityThreshold.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
             this.cmbSeverityThreshold.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cmbSeverityThreshold.FormattingEnabled = true;
             this.cmbSeverityThreshold.Items.AddRange(ast_visual_studio_extension.CxWrapper.Models.SeverityThresholdOptions.Options);
-            this.cmbSeverityThreshold.Location = new System.Drawing.Point(8, 44);
+            this.cmbSeverityThreshold.Location = new System.Drawing.Point(8, 72);
             this.cmbSeverityThreshold.Name = "cmbSeverityThreshold";
             this.cmbSeverityThreshold.Size = new System.Drawing.Size(20, 24);
             this.cmbSeverityThreshold.TabIndex = 1;
@@ -276,10 +278,12 @@ namespace ast_visual_studio_extension.CxPreferences
             this.lblSeverityDescription.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
             this.lblSeverityDescription.AutoSize = false;
             this.lblSeverityDescription.ForeColor = System.Drawing.SystemColors.GrayText;
-            this.lblSeverityDescription.Location = new System.Drawing.Point(8, 76);
+            this.lblSeverityDescription.Location = new System.Drawing.Point(8, 104);
             this.lblSeverityDescription.Name = "lblSeverityDescription";
-            this.lblSeverityDescription.Size = new System.Drawing.Size(20, 48);
+            this.lblSeverityDescription.Size = new System.Drawing.Size(20, 52);
             this.lblSeverityDescription.TabIndex = 2;
+            // The text contains '&' (for example "Critical & High"); without this WinForms treats it as a shortcut key marker
+            this.lblSeverityDescription.UseMnemonic = false;
 
             // --- MCP Group (FIXED SECTION) ---
             this.mcpGroupBox.Text = "Checkmarx: MCP";
