@@ -10,6 +10,8 @@ using System.Windows.Media.Imaging;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core.Models;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore;
+using ast_visual_studio_extension.CxPreferences;
+using ast_visual_studio_extension.CxWrapper.Models;
 using Microsoft.VisualStudio.Settings;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Settings;
@@ -45,6 +47,8 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.UI.IgnoredFindingsWin
             // Subscribe immediately — IgnoreDataChanged fires even before the tab is first shown
             // (WPF TabControl defers visual-tree attachment until first selection).
             IgnoreFileManager.IgnoreDataChanged += OnIgnoreDataChanged;
+            // Severity threshold changes (Apply on the Assist settings page) re-filter this list.
+            CxOneAssistSettingsModule.RealtimeAssistSettingsChanged += OnAssistSettingsChanged;
             AssistIconLoader.EnsureThemeChangeSubscription();
             AssistIconLoader.ThemeChanged += OnThemeChanged;
             Loaded += OnLoadedAttach;
@@ -81,7 +85,10 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.UI.IgnoredFindingsWin
         public void DetachFromStaticEvents()
         {
             IgnoreFileManager.IgnoreDataChanged -= OnIgnoreDataChanged;
+            CxOneAssistSettingsModule.RealtimeAssistSettingsChanged -= OnAssistSettingsChanged;
         }
+
+        private void OnAssistSettingsChanged(object sender, EventArgs e) => OnIgnoreDataChanged();
 
         private void OnThemeChanged()
         {
@@ -122,6 +129,8 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.UI.IgnoredFindingsWin
                     var entry = kv.Value;
                     if (entry == null) continue;
                     if (entry.Files == null || !entry.Files.Any(f => f.Active)) continue;
+                    // Severity Threshold: hide (never delete) entries below the configured level.
+                    if (!SeverityThresholdOptions.MeetsThreshold(entry.Severity, CxOneAssistSettingsModule.CurrentSeverityThreshold)) continue;
                     if (!PassesSeverityFilter(entry)) continue;
                     if (!PassesScannerFilter(entry)) continue;
 

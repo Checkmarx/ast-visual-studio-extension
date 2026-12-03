@@ -122,41 +122,92 @@ namespace ast_visual_studio_extension.CxCLI
         }
 
         /// <summary>
-        /// Scan file with ASCA
+        /// Adds '--severity-threshold' (lowest severity to return, higher ones included) to a scan command.
+        /// An explicit value wins over the configured one; nothing is added for null/empty/unrecognised values.
         /// </summary>
-        /// <param name="fileSource">Source file path</param>
-        /// <param name="ascaLatestVersion">If true, adds latest version flag</param>
-        /// <returns>CxAsca result</returns>
-        public CxAsca ScanAsca(string fileSource, bool ascaLatestVersion = false)
+        private void AddSeverityThreshold(List<string> arguments, string severityThreshold)
         {
-            LogInfoNeutralized(string.Format(CxConstants.LOG_RUNNING_ASCA_SCAN_CMD, fileSource));
+            string cliValue = SeverityThresholdOptions.ToCliValue(string.IsNullOrWhiteSpace(severityThreshold) ? cxConfig.SeverityThreshold : severityThreshold);
+            if (cliValue == null)
+                return;
 
-            List<string> arguments;
+            LogInfoNeutralized($"Severity threshold: {cliValue}");
+            arguments.Add(CxConstants.FLAG_SEVERITY_THRESHOLD);
+            arguments.Add(cliValue);
+        }
 
+        /// <summary>
+        /// Builds the arguments of an '&lt;engine&gt;-realtime' scan (oss, secrets, iac, containers).
+        /// </summary>
+        internal List<string> BuildRealtimeScanArguments(string realtimeCommand, string sourcePath, string ignoredFilePath, string engine, string severityThreshold)
+        {
+            List<string> arguments = new List<string>
+            {
+                CxConstants.CLI_SCAN_CMD,
+                realtimeCommand,
+                CxConstants.FLAG_SOURCE,
+                sourcePath
+            };
+
+            if (!string.IsNullOrEmpty(ignoredFilePath))
+            {
+                arguments.Add(CxConstants.FLAG_IGNORED_FILE_PATH);
+                arguments.Add(ignoredFilePath);
+            }
+
+            if (!string.IsNullOrEmpty(engine))
+            {
+                arguments.Add(CxConstants.FLAG_ENGINE);
+                arguments.Add(engine);
+            }
+
+            AddSeverityThreshold(arguments, severityThreshold);
+            return arguments;
+        }
+
+        /// <summary>
+        /// Builds the arguments of 'cx scan asca'. The severity threshold applies to file scans only.
+        /// </summary>
+        internal List<string> BuildAscaArguments(string fileSource, bool ascaLatestVersion, string severityThreshold)
+        {
             if (string.IsNullOrWhiteSpace(fileSource))
             {
-                arguments = new List<string>
+                return new List<string>
                 {
                     CxConstants.CLI_SCAN_CMD,
                     CxConstants.CLI_ASCA_CMD,
                     CxConstants.FLAG_ASCA_LATEST_VERSION
                 };
             }
-            else
-            {
-                arguments = new List<string>
-                {
-                    CxConstants.CLI_SCAN_CMD,
-                    CxConstants.CLI_ASCA_CMD,
-                    CxConstants.FLAG_FILE_SOURCE,
-                    fileSource
-                };
 
-                if (ascaLatestVersion)
-                {
-                    arguments.Add(CxConstants.FLAG_ASCA_LATEST_VERSION);
-                }
+            List<string> arguments = new List<string>
+            {
+                CxConstants.CLI_SCAN_CMD,
+                CxConstants.CLI_ASCA_CMD,
+                CxConstants.FLAG_FILE_SOURCE,
+                fileSource
+            };
+
+            if (ascaLatestVersion)
+            {
+                arguments.Add(CxConstants.FLAG_ASCA_LATEST_VERSION);
             }
+
+            AddSeverityThreshold(arguments, severityThreshold);
+            return arguments;
+        }
+
+        /// <summary>
+        /// Scan file with ASCA
+        /// </summary>
+        /// <param name="fileSource">Source file path</param>
+        /// <param name="ascaLatestVersion">If true, adds latest version flag</param>
+        /// <returns>CxAsca result</returns>
+        public CxAsca ScanAsca(string fileSource, bool ascaLatestVersion = false, string severityThreshold = null)
+        {
+            LogInfoNeutralized(string.Format(CxConstants.LOG_RUNNING_ASCA_SCAN_CMD, fileSource));
+
+            List<string> arguments = BuildAscaArguments(fileSource, ascaLatestVersion, severityThreshold);
 
             // Note: --agent flag is automatically added by ExecuteCliCommand
 
@@ -174,9 +225,9 @@ namespace ast_visual_studio_extension.CxCLI
         /// <summary>
         /// Scan file with ASCA asynchronously
         /// </summary>
-        public async Task<CxAsca> ScanAscaAsync(string fileSource, bool ascaLatestVersion = false)
+        public async Task<CxAsca> ScanAscaAsync(string fileSource, bool ascaLatestVersion = false, string severityThreshold = null)
         {
-            return await Task.Run(() => ScanAsca(fileSource, ascaLatestVersion));
+            return await Task.Run(() => ScanAsca(fileSource, ascaLatestVersion, severityThreshold));
         }
 
         /// <summary>
@@ -185,24 +236,12 @@ namespace ast_visual_studio_extension.CxCLI
         /// <param name="sourcePath">Path to the source file or directory to scan</param>
         /// <param name="ignoredFilePath">Optional path to a file containing rules/findings to ignore</param>
         /// <returns>OSS realtime scan results</returns>
-        public OssRealtimeResults OssRealtimeScan(string sourcePath, string ignoredFilePath = null)
+        public OssRealtimeResults OssRealtimeScan(string sourcePath, string ignoredFilePath = null, string severityThreshold = null)
         {
             LogInfoNeutralized(CxConstants.LOG_RUNNING_OSS_REALTIME_SCAN_CMD);
             LogInfoNeutralized($"Source: {sourcePath}, IgnoredFilePath: {ignoredFilePath ?? "none"}");
 
-            List<string> arguments = new List<string>
-            {
-                CxConstants.CLI_SCAN_CMD,
-                CxConstants.CLI_OSS_REALTIME_CMD,
-                CxConstants.FLAG_SOURCE,
-                sourcePath
-            };
-
-            if (!string.IsNullOrEmpty(ignoredFilePath))
-            {
-                arguments.Add(CxConstants.FLAG_IGNORED_FILE_PATH);
-                arguments.Add(ignoredFilePath);
-            }
+            List<string> arguments = BuildRealtimeScanArguments(CxConstants.CLI_OSS_REALTIME_CMD, sourcePath, ignoredFilePath, null, severityThreshold);
 
             string result = ExecuteCliCommand(arguments, Execution.CheckValidJSONString);
 
@@ -221,9 +260,9 @@ namespace ast_visual_studio_extension.CxCLI
         /// <param name="sourcePath">Path to the source file or directory to scan</param>
         /// <param name="ignoredFilePath">Optional path to a file containing rules/findings to ignore</param>
         /// <returns>OSS realtime scan results</returns>
-        public async Task<OssRealtimeResults> OssRealtimeScanAsync(string sourcePath, string ignoredFilePath = null)
+        public async Task<OssRealtimeResults> OssRealtimeScanAsync(string sourcePath, string ignoredFilePath = null, string severityThreshold = null)
         {
-            return await Task.Run(() => OssRealtimeScan(sourcePath, ignoredFilePath));
+            return await Task.Run(() => OssRealtimeScan(sourcePath, ignoredFilePath, severityThreshold));
         }
 
         /// <summary>
@@ -233,24 +272,12 @@ namespace ast_visual_studio_extension.CxCLI
         /// <param name="sourcePath">Path to the source file or directory to scan</param>
         /// <param name="ignoredFilePath">Optional path to a file containing rules/findings to ignore</param>
         /// <returns>Secrets realtime scan results containing detected secrets</returns>
-        public SecretsRealtimeResults SecretsRealtimeScan(string sourcePath, string ignoredFilePath = null)
+        public SecretsRealtimeResults SecretsRealtimeScan(string sourcePath, string ignoredFilePath = null, string severityThreshold = null)
         {
             LogInfoNeutralized(CxConstants.LOG_RUNNING_SECRETS_REALTIME_SCAN_CMD);
             LogInfoNeutralized($"Source: {sourcePath}, IgnoredFilePath: {ignoredFilePath ?? "none"}");
 
-            List<string> arguments = new List<string>
-            {
-                CxConstants.CLI_SCAN_CMD,
-                CxConstants.CLI_SECRETS_REALTIME_CMD,
-                CxConstants.FLAG_SOURCE,
-                sourcePath
-            };
-
-            if (!string.IsNullOrEmpty(ignoredFilePath))
-            {
-                arguments.Add(CxConstants.FLAG_IGNORED_FILE_PATH);
-                arguments.Add(ignoredFilePath);
-            }
+            List<string> arguments = BuildRealtimeScanArguments(CxConstants.CLI_SECRETS_REALTIME_CMD, sourcePath, ignoredFilePath, null, severityThreshold);
 
             string result = ExecuteCliCommand(arguments, Execution.CheckValidJSONString);
 
@@ -284,9 +311,9 @@ namespace ast_visual_studio_extension.CxCLI
         /// <param name="sourcePath">Path to the source file or directory to scan</param>
         /// <param name="ignoredFilePath">Optional path to a file containing rules/findings to ignore</param>
         /// <returns>Secrets realtime scan results containing detected secrets</returns>
-        public async Task<SecretsRealtimeResults> SecretsRealtimeScanAsync(string sourcePath, string ignoredFilePath = null)
+        public async Task<SecretsRealtimeResults> SecretsRealtimeScanAsync(string sourcePath, string ignoredFilePath = null, string severityThreshold = null)
         {
-            return await Task.Run(() => SecretsRealtimeScan(sourcePath, ignoredFilePath));
+            return await Task.Run(() => SecretsRealtimeScan(sourcePath, ignoredFilePath, severityThreshold));
         }
 
         /// <summary>
@@ -297,30 +324,12 @@ namespace ast_visual_studio_extension.CxCLI
         /// <param name="ignoredFilePath">Optional path to a file containing rules/findings to ignore</param>
         /// <param name="engine">Optional container engine to use (e.g., "docker", "podman")</param>
         /// <returns>IAC realtime scan results containing detected issues</returns>
-        public IacRealtimeResults IacRealtimeScan(string sourcePath, string ignoredFilePath = null, string engine = null)
+        public IacRealtimeResults IacRealtimeScan(string sourcePath, string ignoredFilePath = null, string engine = null, string severityThreshold = null)
         {
             LogInfoNeutralized(CxConstants.LOG_RUNNING_IAC_REALTIME_SCAN_CMD);
             LogInfoNeutralized($"Source: {sourcePath}, IgnoredFilePath: {ignoredFilePath ?? "none"}, Engine: {engine ?? "default"}");
 
-            List<string> arguments = new List<string>
-            {
-                CxConstants.CLI_SCAN_CMD,
-                CxConstants.CLI_IAC_REALTIME_CMD,
-                CxConstants.FLAG_SOURCE,
-                sourcePath
-            };
-
-            if (!string.IsNullOrEmpty(ignoredFilePath))
-            {
-                arguments.Add(CxConstants.FLAG_IGNORED_FILE_PATH);
-                arguments.Add(ignoredFilePath);
-            }
-
-            if (!string.IsNullOrEmpty(engine))
-            {
-                arguments.Add(CxConstants.FLAG_ENGINE);
-                arguments.Add(engine);
-            }
+            List<string> arguments = BuildRealtimeScanArguments(CxConstants.CLI_IAC_REALTIME_CMD, sourcePath, ignoredFilePath, engine, severityThreshold);
 
             string result = ExecuteCliCommand(arguments, Execution.CheckValidJSONString);
 
@@ -348,9 +357,9 @@ namespace ast_visual_studio_extension.CxCLI
         /// <param name="ignoredFilePath">Optional path to a file containing rules/findings to ignore</param>
         /// <param name="engine">Optional container engine to use (e.g., "docker", "podman")</param>
         /// <returns>IAC realtime scan results containing detected issues</returns>
-        public async Task<IacRealtimeResults> IacRealtimeScanAsync(string sourcePath, string ignoredFilePath = null, string engine = null)
+        public async Task<IacRealtimeResults> IacRealtimeScanAsync(string sourcePath, string ignoredFilePath = null, string engine = null, string severityThreshold = null)
         {
-            return await Task.Run(() => IacRealtimeScan(sourcePath, ignoredFilePath, engine));
+            return await Task.Run(() => IacRealtimeScan(sourcePath, ignoredFilePath, engine, severityThreshold));
         }
 
         /// <summary>
@@ -470,24 +479,12 @@ namespace ast_visual_studio_extension.CxCLI
         /// <param name="sourcePath">Path to the Dockerfile or docker-compose file to scan</param>
         /// <param name="ignoredFilePath">Optional path to a file containing rules/findings to ignore</param>
         /// <returns>Containers realtime scan results containing detected vulnerabilities</returns>
-        public ContainersRealtimeResults ContainersRealtimeScan(string sourcePath, string ignoredFilePath = null)
+        public ContainersRealtimeResults ContainersRealtimeScan(string sourcePath, string ignoredFilePath = null, string severityThreshold = null)
         {
             LogInfoNeutralized(CxConstants.LOG_RUNNING_CONTAINERS_REALTIME_SCAN_CMD);
             LogInfoNeutralized($"Source: {sourcePath}, IgnoredFilePath: {ignoredFilePath ?? "none"}");
 
-            List<string> arguments = new List<string>
-            {
-                CxConstants.CLI_SCAN_CMD,
-                CxConstants.CLI_CONTAINERS_REALTIME_CMD,
-                CxConstants.FLAG_SOURCE,
-                sourcePath
-            };
-
-            if (!string.IsNullOrEmpty(ignoredFilePath))
-            {
-                arguments.Add(CxConstants.FLAG_IGNORED_FILE_PATH);
-                arguments.Add(ignoredFilePath);
-            }
+            List<string> arguments = BuildRealtimeScanArguments(CxConstants.CLI_CONTAINERS_REALTIME_CMD, sourcePath, ignoredFilePath, null, severityThreshold);
 
             // Do not use CheckValidJSONString: it parses each stdout line in isolation. The CLI can emit
             // pretty-printed or multi-line JSON; line-by-line validation drops the payload and breaks the scan.
@@ -571,9 +568,9 @@ namespace ast_visual_studio_extension.CxCLI
         /// <param name="sourcePath">Path to the Dockerfile or docker-compose file to scan</param>
         /// <param name="ignoredFilePath">Optional path to a file containing rules/findings to ignore</param>
         /// <returns>Containers realtime scan results containing detected vulnerabilities</returns>
-        public async Task<ContainersRealtimeResults> ContainersRealtimeScanAsync(string sourcePath, string ignoredFilePath = null)
+        public async Task<ContainersRealtimeResults> ContainersRealtimeScanAsync(string sourcePath, string ignoredFilePath = null, string severityThreshold = null)
         {
-            return await Task.Run(() => ContainersRealtimeScan(sourcePath, ignoredFilePath));
+            return await Task.Run(() => ContainersRealtimeScan(sourcePath, ignoredFilePath, severityThreshold));
         }
 
         /// <summary>
