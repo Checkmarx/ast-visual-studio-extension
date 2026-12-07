@@ -3,7 +3,36 @@ namespace ast_visual_studio_extension.CxCLI
     public static class CxConstants
     {
         /** GENERAL **/
-        public static string EXTENSION_AGENT => $"Visual Studio_{typeof(CxConstants).Assembly.GetName().Version?.ToString(3) ?? "0.0.0"}";
+        public static string EXTENSION_AGENT => $"Visual Studio_{PLUGIN_VERSION}";
+
+        private static readonly System.Lazy<string> _pluginVersion = new System.Lazy<string>(ReadPluginVersion);
+
+        /// <summary>Marketplace version of this extension, as stamped into the installed VSIX manifest.</summary>
+        public static string PLUGIN_VERSION => _pluginVersion.Value;
+
+        // The assembly version is fixed at 1.0.0; only the VSIX manifest carries the released version.
+        private static string ReadPluginVersion()
+        {
+            try
+            {
+                string directory = System.IO.Path.GetDirectoryName(typeof(CxConstants).Assembly.Location);
+                string manifestPath = System.IO.Path.Combine(directory ?? string.Empty, "extension.vsixmanifest");
+                if (System.IO.File.Exists(manifestPath))
+                {
+                    var manifest = new System.Xml.XmlDocument();
+                    manifest.Load(manifestPath);
+                    string version = manifest.SelectSingleNode("//*[local-name()='Identity']/@Version")?.Value;
+                    if (!string.IsNullOrWhiteSpace(version)) return version;
+                }
+            }
+            catch
+            {
+                // Fall back to the assembly version; the agent flag must not fail because of it.
+            }
+
+            return typeof(CxConstants).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        }
+
         public static string LIMIT_FILTER => "limit=10000";
         public static string JSON_FORMAT_VALUE => "json";
         public static string FILTER_SCANS_FOR_BRANCH => "project-id={0},branch={1},limit=10000,statuses=Completed";
@@ -94,6 +123,19 @@ namespace ast_visual_studio_extension.CxCLI
         public static string FLAG_PROBLEM_SEVERITY => "--problem-severity";
         public static string FLAG_STATUS => "--status";
         public static string FLAG_TOTAL_COUNT => "--total-count";
+        public static string FLAG_STATUS_RESULT => "--status-result";
+        public static string FLAG_AGENT_VERSION => "--agent-version";
+        public static string FLAG_CX_PLUGIN_VERSION => "--cx-plugin-version";
+        public static string FLAG_PLUGIN_TYPE => "--plugin-type";
+        public static string FLAG_REPO_URL => "--repo-url";
+        public static string FLAG_API_VERSION => "--api-version";
+        public static string FLAG_EVENT_ATTRIBUTES => "--event-attributes";
+        public static string TELEMETRY_UNKNOWN_FLAG_MARKER => "unknown flag";
+        public static string PLUGIN_TYPE_IDE => "IDE";
+        public static string TELEMETRY_TYPE_INSTALL => "install";
+        public static string TELEMETRY_TYPE_AUTHENTICATION => "authentication";
+        public static string TELEMETRY_STATUS_SUCCESS => "success";
+        public static string TELEMETRY_STATUS_FAILURE => "failure";
 
 
         /** EXCEPTIONS **/
@@ -134,6 +176,7 @@ namespace ast_visual_studio_extension.CxCLI
 
         /** TELEMETRY LOGGING **/
         public static string LOG_RUNNING_TELEMETRY_AI_CMD => "Executing telemetry AI event with provider: {0}, type: {1}, subType: {2}";
+        public static string LOG_TELEMETRY_LEGACY_MODE => "Telemetry: CLI does not support the analytics flags; using the legacy event format for this session.";
 
         /** FILE EXTENSIONS **/
         public static string EXTENSION_JSON => ".json";

@@ -1,9 +1,11 @@
+using ast_visual_studio_extension.CxExtension.CxAssist.Core;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Interfaces;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Oss;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Utils;
 using ast_visual_studio_extension.CxExtension.Utils;
 using ast_visual_studio_extension.CxPreferences;
+using ast_visual_studio_extension.CxWrapper.Models;
 using log4net;
 using Microsoft.VisualStudio.Shell;
 using System;
@@ -81,20 +83,6 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime
                 StartManifestFileWatcher(solutionRoot);
 
                 // OSS full manifest sweep runs from OssService.InitializeAsync (JetBrains: OssScannerCommand.scanAllManifestFilesInFolder).
-
-                try
-                {
-                    CxUtils.GetCxWrapper(package, typeof(RealtimeScannerOrchestrator))
-                        ?.LogUserEventTelemetryFireAndForget(
-                            "AssistRealtime",
-                            "OrchestratorInitialized",
-                            _scanners.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                            "Info");
-                }
-                catch
-                {
-                    // Telemetry must not break initialization
-                }
             }
             catch (Exception ex)
             {

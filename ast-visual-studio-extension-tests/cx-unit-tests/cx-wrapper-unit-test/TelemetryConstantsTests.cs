@@ -87,7 +87,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         public void EXTENSION_AGENT_HasCorrectValue()
         {
             Assert.StartsWith("Visual Studio_", CxConstants.EXTENSION_AGENT);
-            Assert.Matches(@"^Visual Studio_\d+\.\d+\.\d+$", CxConstants.EXTENSION_AGENT);
+            Assert.Matches(@"^Visual Studio_\d+\.\d+(\.\d+)*$", CxConstants.EXTENSION_AGENT);
         }
 
         [Fact]

@@ -318,6 +318,15 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Utils
         /// </summary>
         /// <param name="content">Content to hash</param>
         /// <param name="length">Number of hex characters to return (default HASH_SUFFIX_LENGTH = 8)</param>
+        /// <summary>
+        /// Folder name for one scan: the content hash plus a random suffix. Concurrent scans of identical content
+        /// must not share a folder, because the first scan to finish deletes it while the other still reads from it.
+        /// </summary>
+        internal static string CreateUniqueScanKey(string content)
+        {
+            return $"{GetContentHash(content)}-{Guid.NewGuid().ToString("N").Substring(0, 8)}";
+        }
+
         internal static string GetContentHash(string content, int length = HASH_SUFFIX_LENGTH)
         {
             if (string.IsNullOrEmpty(content))

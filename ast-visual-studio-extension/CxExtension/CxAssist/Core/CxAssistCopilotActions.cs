@@ -18,7 +18,6 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         public static void SendFixWithAssist(Vulnerability v, IReadOnlyList<Vulnerability> sameLineVulns = null)
         {
             if (v == null) return;
-            TelemetryService.LogFixWithCxOneAssist(v);
             string issueDesc = v.Title ?? v.Description ?? "unknown";
             string filePath = v.FilePath ?? "unknown";
             CxAssistOutputPane.WriteToOutputPane(string.Format(CxAssistConstants.REMEDIATION_CALLED, "Fix", issueDesc));
@@ -31,12 +30,15 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             string prompt = CxOneAssistFixPrompts.BuildForVulnerability(v, sameLineVulns);
             if (string.IsNullOrEmpty(prompt))
             {
+                TelemetryService.LogFixWithCxOneAssist(v, delivered: false, failureReason: "No fix prompt available");
                 ShowNoPromptMessage(v?.Title ?? v?.Description ?? "—", isFix: true);
                 return;
             }
 
             CxAssistOutputPane.WriteToOutputPane(string.Format(CxAssistConstants.REMEDIATION_STARTED, v.Scanner, issueDesc, filePath));
-            bool sent = CopilotIntegration.SendPromptToCopilot(prompt, CxAssistConstants.CopilotFixFallbackMessage, CopilotIntegration.RequiredCopilotMode.Agent);
+            var fixResult = CopilotIntegration.SendPromptToCopilotDetailed(prompt, CxAssistConstants.CopilotFixFallbackMessage, CopilotIntegration.RequiredCopilotMode.Agent);
+            bool sent = fixResult != null && fixResult.Result != CopilotIntegration.OperationResult.Failed;
+            TelemetryService.LogFixWithCxOneAssist(v, fixResult != null && fixResult.IsSuccess, fixResult?.Message);
             if (sent)
                 CxAssistOutputPane.WriteToOutputPane(string.Format(CxAssistConstants.REMEDIATION_SENT_COPILOT, v.Scanner, issueDesc, filePath));
             else
