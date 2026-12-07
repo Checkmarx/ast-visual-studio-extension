@@ -201,16 +201,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.UI.FindingsWindow
                     case ScannerType.ASCA:
                         return title + (string.IsNullOrEmpty(title) ? "" : " ");
                     case ScannerType.OSS:
-                        {
-                            // Prefer title then PackageName; strip (CVE-...) from display for cleaner UI
-                            string name = !string.IsNullOrEmpty(title) ? title : (PackageName ?? "");
-                            name = CxAssistConstants.StripCveFromDisplayName(name);
-                            string version = !string.IsNullOrEmpty(PackageVersion) ? $"@{PackageVersion}" : "";
-                            // Scanner titles already include @version; append it only for bare names.
-                            if (version.Length > 0 && name.EndsWith(version, System.StringComparison.Ordinal))
-                                version = "";
-                            return $"{Severity}-risk package: {name}{version}";
-                        }
+                        return $"{Severity}-risk package: {CxAssistConstants.FormatOssPackageDisplayName(title, PackageName, PackageVersion)}";
                     case ScannerType.Secrets:
                         return $"{Severity}-risk secret: {title}";
                     case ScannerType.Containers:
