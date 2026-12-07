@@ -206,6 +206,9 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.UI.FindingsWindow
                             string name = !string.IsNullOrEmpty(title) ? title : (PackageName ?? "");
                             name = CxAssistConstants.StripCveFromDisplayName(name);
                             string version = !string.IsNullOrEmpty(PackageVersion) ? $"@{PackageVersion}" : "";
+                            // Scanner titles already include @version; append it only for bare names.
+                            if (version.Length > 0 && name.EndsWith(version, System.StringComparison.Ordinal))
+                                version = "";
                             return $"{Severity}-risk package: {name}{version}";
                         }
                     case ScannerType.Secrets:
