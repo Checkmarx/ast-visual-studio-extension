@@ -37,6 +37,8 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
 
             CxAssistOutputPane.WriteToOutputPane(string.Format(CxAssistConstants.REMEDIATION_STARTED, v.Scanner, issueDesc, filePath));
             var fixResult = CopilotIntegration.SendPromptToCopilotDetailed(prompt, CxAssistConstants.CopilotFixFallbackMessage, CopilotIntegration.RequiredCopilotMode.Agent);
+            // Intentional: the clipboard fallback still hands the prompt to the user, so the UI counts it as sent;
+            // telemetry reports only a confirmed delivery to Copilot as success.
             bool sent = fixResult != null && fixResult.Result != CopilotIntegration.OperationResult.Failed;
             TelemetryService.LogFixWithCxOneAssist(v, fixResult != null && fixResult.IsSuccess, fixResult?.Message);
             if (sent)

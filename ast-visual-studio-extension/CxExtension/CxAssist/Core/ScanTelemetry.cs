@@ -90,10 +90,6 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         internal static string FormatSeverityCounts(IDictionary<string, int> counts) =>
             string.Join(", ", ReportedSeverities.Select(severity => $"{severity}={counts[severity]}"));
 
-        /// <summary>The most severe level that has at least one finding, or empty when there are none.</summary>
-        internal static string HighestSeverity(IDictionary<string, int> counts) =>
-            ReportedSeverities.FirstOrDefault(severity => counts[severity] > 0) ?? string.Empty;
-
         private static string MapSeverity(SeverityLevel? severity)
         {
             switch (severity)

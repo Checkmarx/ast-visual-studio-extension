@@ -88,7 +88,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
         {
             var failureEvent = LoginTelemetry.BuildPendingFailureEvent("2026-01-02T03:04:05Z", "Authentication failed. Reason: x, Error Code: 2");
 
-            Assert.Equal("failure", failureEvent.Status);
+            Assert.Equal("Failure", failureEvent.Status);
             Assert.Equal("authentication", failureEvent.Type);
             Assert.Equal("2026-01-02T03:04:05Z", failureEvent.EventAttributes["loginTimestamp"]);
             Assert.Equal("Authentication failed. Reason: x, Error Code: 2", failureEvent.StatusResult);

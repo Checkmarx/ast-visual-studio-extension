@@ -130,12 +130,13 @@ namespace ast_visual_studio_extension.CxCLI
         public static string FLAG_REPO_URL => "--repo-url";
         public static string FLAG_API_VERSION => "--api-version";
         public static string FLAG_EVENT_ATTRIBUTES => "--event-attributes";
-        public static string TELEMETRY_UNKNOWN_FLAG_MARKER => "unknown flag";
+        public static string TELEMETRY_UNKNOWN_FLAG_MARKER => "unknown flag: --";
+        public static int TELEMETRY_TIMEOUT_MS => 30000;
         public static string PLUGIN_TYPE_IDE => "IDE";
         public static string TELEMETRY_TYPE_INSTALL => "install";
         public static string TELEMETRY_TYPE_AUTHENTICATION => "authentication";
-        public static string TELEMETRY_STATUS_SUCCESS => "success";
-        public static string TELEMETRY_STATUS_FAILURE => "failure";
+        public static string TELEMETRY_STATUS_SUCCESS => "Success";
+        public static string TELEMETRY_STATUS_FAILURE => "Failure";
 
 
         /** EXCEPTIONS **/

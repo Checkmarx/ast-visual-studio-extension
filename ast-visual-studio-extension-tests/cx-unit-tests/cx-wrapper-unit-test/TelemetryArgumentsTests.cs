@@ -116,5 +116,14 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
             Assert.Equal(string.Empty, CxWrapper.FormatEventAttributes(null));
             Assert.Equal(string.Empty, CxWrapper.FormatEventAttributes(new Dictionary<string, string>()));
         }
+
+        [Fact]
+        public void FormatEventAttributes_DoubleQuotesAreReplaced()
+        {
+            string result = CxWrapper.FormatEventAttributes(new Dictionary<string, string> { { "reason", "bad \"x y\"" } });
+
+            Assert.DoesNotContain("\"", result);
+            Assert.Equal("reason=bad 'x y'", result);
+        }
     }
 }

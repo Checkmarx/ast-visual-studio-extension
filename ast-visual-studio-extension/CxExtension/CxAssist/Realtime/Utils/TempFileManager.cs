@@ -311,14 +311,6 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Utils
         }
 
         /// <summary>
-        /// Computes SHA-256 hash of content for collision detection and organization.
-        ///
-        /// Falls back to simple hashCode if SHA-256 unavailable.
-        /// Returns first N chars of hex for readability in filenames (default 8).
-        /// </summary>
-        /// <param name="content">Content to hash</param>
-        /// <param name="length">Number of hex characters to return (default HASH_SUFFIX_LENGTH = 8)</param>
-        /// <summary>
         /// Folder name for one scan: the content hash plus a random suffix. Concurrent scans of identical content
         /// must not share a folder, because the first scan to finish deletes it while the other still reads from it.
         /// </summary>
@@ -327,6 +319,14 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Utils
             return $"{GetContentHash(content)}-{Guid.NewGuid().ToString("N").Substring(0, 8)}";
         }
 
+        /// <summary>
+        /// Computes SHA-256 hash of content for collision detection and organization.
+        ///
+        /// Falls back to simple hashCode if SHA-256 unavailable.
+        /// Returns first N chars of hex for readability in filenames (default 8).
+        /// </summary>
+        /// <param name="content">Content to hash</param>
+        /// <param name="length">Number of hex characters to return (default HASH_SUFFIX_LENGTH = 8)</param>
         internal static string GetContentHash(string content, int length = HASH_SUFFIX_LENGTH)
         {
             if (string.IsNullOrEmpty(content))

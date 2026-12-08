@@ -28,7 +28,8 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         {
             if (string.IsNullOrWhiteSpace(text)) return string.Empty;
 
-            string clean = LineBreaks.Replace(text, " ").Trim();
+            // Quotes would break the command line built by Execution.BuildArguments.
+            string clean = LineBreaks.Replace(text, " ").Replace("\"", "'").Trim();
             clean = UrlCredentials.Replace(clean, "$1***@");
             clean = Jwt.Replace(clean, REDACTED);
             clean = WindowsPath.Replace(clean, PATH_PLACEHOLDER);

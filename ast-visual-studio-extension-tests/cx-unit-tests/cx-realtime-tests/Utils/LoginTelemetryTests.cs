@@ -61,7 +61,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
             var installEvent = LoginTelemetry.BuildInstallationEvent(tracker);
 
             Assert.Equal("install", installEvent.Type);
-            Assert.Equal("success", installEvent.Status);
+            Assert.Equal("Success", installEvent.Status);
             Assert.Equal("Plugin installed successfully.", installEvent.StatusResult);
             Assert.Equal(tracker.GetInstallationId(), installEvent.EventAttributes["installationId"]);
             Assert.Equal(tracker.GetInstallationTimestamp(), installEvent.EventAttributes["installationTimestamp"]);
@@ -73,7 +73,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
             var loginEvent = LoginTelemetry.BuildLoginEvent(success: true, failure: null);
 
             Assert.Equal("authentication", loginEvent.Type);
-            Assert.Equal("success", loginEvent.Status);
+            Assert.Equal("Success", loginEvent.Status);
             Assert.Equal("Authentication successful.", loginEvent.StatusResult);
             Assert.Equal("APIKey", loginEvent.EventAttributes["authMethod"]);
             Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", loginEvent.EventAttributes["loginTimestamp"]);
@@ -84,7 +84,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
         {
             var loginEvent = LoginTelemetry.BuildLoginEvent(success: false, failure: new CxException(2, "invalid credentials"));
 
-            Assert.Equal("failure", loginEvent.Status);
+            Assert.Equal("Failure", loginEvent.Status);
             Assert.Equal("Authentication failed. Reason: invalid credentials, Error Code: 2", loginEvent.StatusResult);
         }
 

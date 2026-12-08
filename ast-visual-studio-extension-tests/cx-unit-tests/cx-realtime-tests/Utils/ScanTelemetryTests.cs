@@ -24,7 +24,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
             Assert.Equal("scan", scanEvent.Type);
             Assert.Equal("scantriggered", scanEvent.SubType);
             Assert.Equal("oss", scanEvent.Engine);
-            Assert.Equal("success", scanEvent.Status);
+            Assert.Equal("Success", scanEvent.Status);
             Assert.Equal(string.Empty, scanEvent.ProblemSeverity);
             Assert.Equal(7, scanEvent.TotalCount);
             Assert.Equal("Critical=0, High=2, Medium=1, Low=3, Info=1", scanEvent.StatusResult);
@@ -37,7 +37,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
         {
             var scanEvent = ScanTelemetry.BuildEvent(ScannerType.Secrets, new List<Vulnerability>(), null);
 
-            Assert.Equal("success", scanEvent.Status);
+            Assert.Equal("Success", scanEvent.Status);
             Assert.Equal(0, scanEvent.TotalCount);
             Assert.Equal(string.Empty, scanEvent.ProblemSeverity);
             Assert.Equal("Critical=0, High=0, Medium=0, Low=0, Info=0", scanEvent.StatusResult);
@@ -63,7 +63,6 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
             Assert.Equal(2, counts["Critical"]);
             Assert.Equal(1, counts["Info"]);
             Assert.Equal(3, counts.Values.Sum());
-            Assert.Equal("Critical", ScanTelemetry.HighestSeverity(counts));
         }
 
         [Theory]
@@ -82,7 +81,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
         {
             var scanEvent = ScanTelemetry.BuildFailureEvent(ScannerType.ASCA, new CxException(3, "cli crashed"), null);
 
-            Assert.Equal("failure", scanEvent.Status);
+            Assert.Equal("Failure", scanEvent.Status);
             Assert.Equal("Scan failed. Reason: cli crashed, Error Code: 3", scanEvent.StatusResult);
             Assert.Equal(0, scanEvent.TotalCount);
         }
@@ -105,7 +104,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
             Assert.Equal("oss", fixEvent.Engine);
             Assert.Equal(1, fixEvent.TotalCount);
             Assert.Equal("Critical", fixEvent.ProblemSeverity);
-            Assert.Equal("success", fixEvent.Status);
+            Assert.Equal("Success", fixEvent.Status);
             Assert.Equal("Remediation completed successfully.", fixEvent.StatusResult);
             Assert.Equal("CVE-2021-44228", fixEvent.EventAttributes["vulnerabilityId"]);
             Assert.Equal("DevAssist", fixEvent.EventAttributes["remediationMode"]);
@@ -119,7 +118,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
 
             var fixEvent = TelemetryService.BuildRemediationEvent(finding, delivered: false, failureReason: "Copilot is not installed", repoUrl: null);
 
-            Assert.Equal("failure", fixEvent.Status);
+            Assert.Equal("Failure", fixEvent.Status);
             Assert.Equal("Remediation failed. Reason: Copilot is not installed, Error Code: N/A", fixEvent.StatusResult);
         }
 

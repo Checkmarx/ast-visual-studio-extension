@@ -32,8 +32,8 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
         [Fact]
         public void StatusValues_AreLowercase()
         {
-            Assert.Equal("success", ast_visual_studio_extension.CxCLI.CxConstants.TELEMETRY_STATUS_SUCCESS);
-            Assert.Equal("failure", ast_visual_studio_extension.CxCLI.CxConstants.TELEMETRY_STATUS_FAILURE);
+            Assert.Equal("Success", ast_visual_studio_extension.CxCLI.CxConstants.TELEMETRY_STATUS_SUCCESS);
+            Assert.Equal("Failure", ast_visual_studio_extension.CxCLI.CxConstants.TELEMETRY_STATUS_FAILURE);
         }
 
         [Fact]

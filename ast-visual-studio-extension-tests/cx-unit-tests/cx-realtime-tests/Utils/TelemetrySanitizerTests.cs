@@ -6,6 +6,15 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
     public class TelemetrySanitizerTests
     {
         [Fact]
+        public void SanitizeText_DoubleQuotes_AreReplaced()
+        {
+            string result = TelemetrySanitizer.SanitizeText("invalid \"foo bar\" value\"");
+
+            Assert.DoesNotContain("\"", result);
+            Assert.Equal("invalid 'foo bar' value'", result);
+        }
+
+        [Fact]
         public void SanitizeText_NullOrBlank_ReturnsEmpty()
         {
             Assert.Equal(string.Empty, TelemetrySanitizer.SanitizeText(null));

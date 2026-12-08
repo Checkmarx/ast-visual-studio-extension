@@ -17,17 +17,27 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         private static readonly Regex OriginUrl =
             new Regex(@"\[remote\s+""origin""\][^\[]*?\burl\s*=\s*(?<url>[^\r\n]+)", RegexOptions.Singleline | RegexOptions.Compiled);
 
+        private const int MAX_CACHE_ENTRIES = 100;
+
         private static readonly ConcurrentDictionary<string, string> Cache =
             new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// Returns the sanitized origin URL of the git repository containing <paramref name="folder"/>,
-        /// or null when there is none. Results are cached per folder.
+        /// or null when there is none. Found URLs are cached per folder.
         /// </summary>
         internal static string Resolve(string folder)
         {
             if (string.IsNullOrWhiteSpace(folder)) return null;
-            return Cache.GetOrAdd(folder, ReadOriginUrl);
+            if (Cache.TryGetValue(folder, out string cached)) return cached;
+
+            string url = ReadOriginUrl(folder);
+            // A missing remote is not cached, so one added later is picked up without restarting VS.
+            if (url == null) return null;
+
+            if (Cache.Count >= MAX_CACHE_ENTRIES) Cache.Clear();
+            Cache[folder] = url;
+            return url;
         }
 
         /// <summary>

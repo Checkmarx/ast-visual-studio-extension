@@ -76,29 +76,6 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_tests
 
             Assert.Null(exception);
         }
-
-        /// <summary>
-        /// Test fire-and-forget telemetry method does not throw.
-        /// </summary>
-        [Fact]
-        public void TestTelemetryAIEventFireAndForget_DoesNotThrow()
-        {
-            var exception = Record.Exception(() =>
-            {
-                cxWrapper.TelemetryAIEventFireAndForget(
-                    aiProvider: "Copilot",
-                    eventType: "click",
-                    subType: "test-event",
-                    engine: "sast",
-                    problemSeverity: "high",
-                    scanType: "",
-                    status: "",
-                    totalCount: 0
-                );
-            });
-
-            Assert.Null(exception);
-        }
     }
 }
 

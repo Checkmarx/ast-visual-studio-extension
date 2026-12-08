@@ -82,7 +82,7 @@ namespace ast_visual_studio_extension.CxCLI
         /// <summary>
         /// Runs cx.exe and returns captured stdout (fallback: stderr) with process exit code, without throwing on non-zero exit.
         /// </summary>
-        private string ExecuteCliCommand(List<string> arguments, Func<string, string> resultHandler, out int exitCode)
+        private string ExecuteCliCommand(List<string> arguments, Func<string, string> resultHandler, out int exitCode, int timeoutMs = System.Threading.Timeout.Infinite)
         {
             try
             {
@@ -91,7 +91,7 @@ namespace ast_visual_studio_extension.CxCLI
 
                 string commandLine = $"cx.exe {string.Join(" ", arguments)}";
                 logger.Info($"Executing CLI command: {commandLine}");
-                return Execution.ExecuteCommand(WithConfigArguments(arguments), resultHandler, out exitCode);
+                return Execution.ExecuteCommand(WithConfigArguments(arguments), resultHandler, out exitCode, timeoutMs);
             }
             catch (Exception ex)
             {
@@ -1153,7 +1153,12 @@ namespace ast_visual_studio_extension.CxCLI
                 return SendLegacyTelemetryEvent(telemetryEvent);
             }
 
-            string output = ExecuteCliCommand(BuildTelemetryArguments(telemetryEvent), line => line, out int exitCode);
+            string output = ExecuteCliCommand(BuildTelemetryArguments(telemetryEvent), line => line, out int exitCode, CxConstants.TELEMETRY_TIMEOUT_MS);
+            if (exitCode == Execution.TIMEOUT_EXIT_CODE)
+            {
+                LogWarnNeutralized("Telemetry: CLI did not answer in time; the event was dropped.");
+                return false;
+            }
             if (exitCode == 0) return true;
 
             if (IsUnknownFlagError(output))
@@ -1167,35 +1172,24 @@ namespace ast_visual_studio_extension.CxCLI
             return false;
         }
 
-        /// <summary>
-        /// Fire-and-forget version of <see cref="SendTelemetryEvent"/>. Never throws.
-        /// </summary>
-        public void SendTelemetryEventFireAndForget(TelemetryEvent telemetryEvent)
-        {
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    SendTelemetryEvent(telemetryEvent);
-                }
-                catch (Exception ex)
-                {
-                    LogWarnNeutralized($"Telemetry: Failed to send telemetry event: {ex.Message}");
-                }
-            });
-        }
-
         private bool SendLegacyTelemetryEvent(TelemetryEvent e)
         {
-            // Installation and login events have no legacy format.
-            if (string.Equals(e.Type, "install", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(e.Type, "authentication", StringComparison.OrdinalIgnoreCase))
+            // The previous format only carries remediation clicks; install, login and scan events cannot be expressed in it.
+            if (!string.Equals(e.Type, "click", StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
 
-            TelemetryAIEvent(e.AiProvider, e.Type, e.SubType, e.Engine, e.ProblemSeverity, e.ScanType, e.Status, e.TotalCount);
-            return true;
+            try
+            {
+                TelemetryAIEvent(e.AiProvider, e.Type, e.SubType, e.Engine, e.ProblemSeverity, e.ScanType, e.Status, e.TotalCount);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LogWarnNeutralized($"Telemetry: CLI rejected the legacy event: {ex.Message}");
+                return false;
+            }
         }
 
         private static bool IsUnknownFlagError(string output)
@@ -1256,7 +1250,8 @@ namespace ast_visual_studio_extension.CxCLI
 
         private static string SanitizeAttributePart(string part)
         {
-            return (part ?? string.Empty).Replace(";", ",").Trim();
+            // Quotes would break the command line built by Execution.BuildArguments.
+            return (part ?? string.Empty).Replace(";", ",").Replace("\"", "'").Trim();
         }
 
         // An empty value must reach the CLI as an explicit "" argument; otherwise the next flag is consumed as its value.
@@ -1270,33 +1265,6 @@ namespace ast_visual_studio_extension.CxCLI
             if (string.IsNullOrWhiteSpace(value)) return;
             arguments.Add(flag);
             arguments.Add(value);
-        }
-
-        /// <summary>
-        /// Fire-and-forget version for non-blocking telemetry logging.
-        /// Exceptions are caught and logged as warnings.
-        /// </summary>
-        public void TelemetryAIEventFireAndForget(
-            string aiProvider,
-            string eventType,
-            string subType, 
-            string engine,
-            string problemSeverity,
-            string scanType,
-            string status,
-            int totalCount)
-        {
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    TelemetryAIEvent(aiProvider, eventType, subType, engine, problemSeverity, scanType, status, totalCount);
-                }
-                catch (Exception ex)
-                {
-                    LogWarnNeutralized($"Telemetry: Failed to log telemetry event: {ex.Message}");
-                }
-            });
         }
 
         /// <summary>
