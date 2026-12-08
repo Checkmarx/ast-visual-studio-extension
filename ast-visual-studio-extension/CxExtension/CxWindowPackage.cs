@@ -267,6 +267,11 @@ namespace ast_visual_studio_extension.CxExtension
                 // Clear findings from disabled scanners only (user toggled scanner off)
                 CxAssistDisplayCoordinator.ClearFindingsFromDisabledScanners();
 
+                // A new threshold changes which findings exist, so drop the old ones (Error List, Findings window, markers)
+                // before the rescan repopulates them; otherwise stale results stay until each file is rescanned.
+                if (rescanAllOpenDocuments)
+                    CxAssistDisplayCoordinator.ClearAllFindings();
+
                 await RealtimeScannerHost.ResyncFromPersistedSettingsAsync(this, typeof(CxWindowPackage), rescanAllOpenDocuments);
             });
         }

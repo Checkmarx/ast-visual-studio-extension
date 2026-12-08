@@ -17,7 +17,7 @@ Users can choose a minimum severity in **Tools > Options > Checkmarx One > Check
 1. The user can pick a severity level from a dropdown in Settings.
 2. After a level is picked, only findings at or above it are shown.
 
-**Dropdown values:** Info, Low, Medium, High (default), Critical. There is no "All" entry: Info is the lowest level, so choosing it shows everything.
+**Dropdown values:** Critical, High (default), Medium, Low. There is no "All" or "Info" entry: Low is the lowest level, so choosing it shows everything.
 
 **Persistence:** the chosen level is saved with the other Assist user preferences in the Visual Studio settings store (`Checkmarx/CxAssist/UserPreferences`, key `SeverityThreshold`). It is kept across logout and login and is read back when the settings page loads.
 
@@ -81,7 +81,7 @@ All paths are under `ast-visual-studio-extension/`.
 | P1 | `CxPreferences/CxOneAssistSettingsModule.cs` | New `SeverityThreshold` property, default "High". Saved by the `DialogPage` mechanism and also written to, and read back from, the user-preferences registry collection so it survives logout and login. |
 | P2 | `CxPreferences/CxOneAssistSettingsUI.Designer.cs` | New "Severity Threshold" group box with a label and a read-only dropdown, between the container tool group and the MCP group. |
 | P3 | `CxPreferences/CxOneAssistSettingsUI.cs` | Loads the value in `Initialize` and `RefreshCheckboxesFromModule`. `ApplyUiToModule` writes it back. The dropdown is enabled and disabled with the other controls, and shows the saved level (disabled) when not logged in. Added `CmbSeverityThreshold_SelectedIndexChanged`. |
-| P3b | `CxPreferences/CxOneAssistSettingsUI.Designer.cs`, `CxOneAssistSettingsUI.cs`, `SeverityThresholdOptions.cs` | Static text above the dropdown: "Choose the lowest severity that the realtime scanners should report. Vulnerabilities at this severity and above are included. Default: High." Grey helper text under the dropdown, updated whenever the selection changes (`SeverityThresholdOptions.Describe`). Info: "Realtime scanners will report Critical, High, Medium, Low & Info vulnerabilities. Malicious packages are always reported." High: "Realtime scanners will report Critical & High vulnerabilities. Malicious packages are always reported." Critical: "Realtime scanners will report Critical vulnerabilities. Malicious packages are always reported." |
+| P3b | `CxPreferences/CxOneAssistSettingsUI.Designer.cs`, `CxOneAssistSettingsUI.cs`, `SeverityThresholdOptions.cs` | Static text above the dropdown: "Choose the lowest severity that the realtime scanners should report. Vulnerabilities at this severity and above are included. Changing severity threshold restarts the scan." Grey helper text under the dropdown, updated whenever the selection changes (`SeverityThresholdOptions.Describe`). Info: "Realtime scanners will report Critical, High, Medium, Low & Info vulnerabilities. Malicious vulnerabilities are always reported." High: "Realtime scanners will report Critical & High vulnerabilities. Malicious vulnerabilities are always reported." Critical: "Realtime scanners will report Critical vulnerabilities. Malicious vulnerabilities are always reported." |
 | P4 | `CxExtension/Utils/CxUtils.cs` | `GetCxWrapper(package, type)` copies the confirmed level (`CxOneAssistSettingsModule.CurrentSeverityThreshold`, set on page load and on OK) into the `CxConfig`, not the dropdown value, so a scan never uses a level the user may still cancel. All five realtime scanners build their wrapper here, so one change covers them. |
 | P5 | `CxPreferences/CxOneAssistSettingsModule.cs` | New internal event `SeverityThresholdChanged`, raised on Apply when the level differs from the one in effect, just before `RealtimeAssistSettingsChanged`. |
 | P6 | `CxExtension/CxWindowPackage.cs` | Turns that event into a one-shot flag and passes it to `ResyncFromPersistedSettingsAsync(..., rescanAllOpenDocuments)`. |
@@ -169,7 +169,7 @@ Only a threshold change rescans all open documents. A normal Apply, login or res
 1. Log in and enable the realtime scanners.
 2. Open a file with findings of several severities, for example `package.json` with vulnerable packages, or a file with a secret.
 3. Set the threshold to High and click Apply. Check that only High and Critical findings remain in the Error List and editor.
-4. Set it to Info and click Apply. Check that the lower findings return.
+4. Set it to Low and click Apply. Check that the lower findings return.
 5. Restart Visual Studio. Check that the dropdown keeps its value.
 6. Log out and back in. Check that the value is kept.
 

@@ -6,7 +6,6 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
     public class SeverityThresholdOptionsTests
     {
         [Theory]
-        [InlineData("Info", "info")]
         [InlineData("Critical", "critical")]
         [InlineData("High", "high")]
         [InlineData("Medium", "medium")]
@@ -32,7 +31,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         [Theory]
         [InlineData("critical", "Critical")]
         [InlineData("LOW", "Low")]
-        [InlineData("info", "Info")]
+        [InlineData("info", "High")]
         [InlineData(null, "High")]
         [InlineData("", "High")]
         [InlineData("All", "High")]
@@ -48,8 +47,6 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         [InlineData("Medium", "High", false)]
         [InlineData("Low", "High", false)]
         [InlineData("Info", "Low", false)]
-        [InlineData("Info", "Info", true)]
-        [InlineData("Low", "Info", true)]
         [InlineData("Low", "Low", true)]
         [InlineData("Medium", "Critical", false)]
         [InlineData("critical", "HIGH", true)]
@@ -79,19 +76,18 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         }
 
         [Fact]
-        public void Options_AreLowestToHighest_WithoutAll()
+        public void Options_AreMostSevereFirst_WithoutInfoOrAll()
         {
-            Assert.Equal(new[] { "Info", "Low", "Medium", "High", "Critical" }, SeverityThresholdOptions.Options);
+            Assert.Equal(new[] { "Critical", "High", "Medium", "Low" }, SeverityThresholdOptions.Options);
         }
 
         [Theory]
-        [InlineData("Info", "Realtime scanners will report Critical, High, Medium, Low & Info vulnerabilities. Malicious packages are always reported.")]
-        [InlineData("Low", "Realtime scanners will report Critical, High, Medium & Low vulnerabilities. Malicious packages are always reported.")]
-        [InlineData("Medium", "Realtime scanners will report Critical, High & Medium vulnerabilities. Malicious packages are always reported.")]
-        [InlineData("High", "Realtime scanners will report Critical & High vulnerabilities. Malicious packages are always reported.")]
-        [InlineData("Critical", "Realtime scanners will report Critical vulnerabilities. Malicious packages are always reported.")]
-        [InlineData("high", "Realtime scanners will report Critical & High vulnerabilities. Malicious packages are always reported.")]
-        [InlineData(null, "Realtime scanners will report Critical & High vulnerabilities. Malicious packages are always reported.")]
+        [InlineData("Low", "Realtime scanners will report Critical, High, Medium & Low vulnerabilities. Malicious vulnerabilities are always reported.")]
+        [InlineData("Medium", "Realtime scanners will report Critical, High & Medium vulnerabilities. Malicious vulnerabilities are always reported.")]
+        [InlineData("High", "Realtime scanners will report Critical & High vulnerabilities. Malicious vulnerabilities are always reported.")]
+        [InlineData("Critical", "Realtime scanners will report Critical vulnerabilities. Malicious vulnerabilities are always reported.")]
+        [InlineData("high", "Realtime scanners will report Critical & High vulnerabilities. Malicious vulnerabilities are always reported.")]
+        [InlineData(null, "Realtime scanners will report Critical & High vulnerabilities. Malicious vulnerabilities are always reported.")]
         public void Describe_ListsWhatTheUserWillSee(string level, string expected)
         {
             Assert.Equal(expected, SeverityThresholdOptions.Describe(level));
@@ -103,7 +99,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
             string[] options = SeverityThresholdOptions.Options;
             options[0] = "changed";
 
-            Assert.Equal("Info", SeverityThresholdOptions.Options[0]);
+            Assert.Equal("Critical", SeverityThresholdOptions.Options[0]);
             Assert.Equal("High", SeverityThresholdOptions.Normalize("High"));
         }
 

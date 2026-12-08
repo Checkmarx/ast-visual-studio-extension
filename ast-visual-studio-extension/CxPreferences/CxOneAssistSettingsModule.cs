@@ -34,7 +34,7 @@ public bool AscaCheckBox { get; set; } = true;
         public string ContainersTool { get; set; } = "docker";
 
         /// <summary>
-        /// Realtime scanners severity threshold (Info, Low, Medium, High, Critical): only findings at or above it are shown.
+        /// Realtime scanners severity threshold (Critical, High, Medium, Low): only findings at or above it are shown.
         /// </summary>
         public string SeverityThreshold { get; set; } = SeverityThresholdOptions.DEFAULT_LEVEL;
 

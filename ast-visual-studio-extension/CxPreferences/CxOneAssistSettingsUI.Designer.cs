@@ -37,6 +37,7 @@ namespace ast_visual_studio_extension.CxPreferences
             this.severityGroupBox = new System.Windows.Forms.GroupBox();
             this.lblSeverityThreshold = new System.Windows.Forms.Label();
             this.lblSeverityDescription = new System.Windows.Forms.Label();
+            this.picSeverityInfo = new System.Windows.Forms.PictureBox();
             this.cmbSeverityThreshold = new System.Windows.Forms.ComboBox();
             this.spacerSeverity = new System.Windows.Forms.Panel();
             this.mcpGroupBox = new System.Windows.Forms.GroupBox();
@@ -242,6 +243,7 @@ namespace ast_visual_studio_extension.CxPreferences
             this.spacerSeverity.TabIndex = 16;
 
             // severityGroupBox
+            this.severityGroupBox.Controls.Add(this.picSeverityInfo);
             this.severityGroupBox.Controls.Add(this.lblSeverityDescription);
             this.severityGroupBox.Controls.Add(this.cmbSeverityThreshold);
             this.severityGroupBox.Controls.Add(this.lblSeverityThreshold);
@@ -261,7 +263,7 @@ namespace ast_visual_studio_extension.CxPreferences
             this.lblSeverityThreshold.Name = "lblSeverityThreshold";
             this.lblSeverityThreshold.Size = new System.Drawing.Size(20, 48);
             this.lblSeverityThreshold.TabIndex = 0;
-            this.lblSeverityThreshold.Text = "Choose the lowest severity that the realtime scanners should report. Vulnerabilities at this severity and above are included. Default: High.";
+            this.lblSeverityThreshold.Text = "Choose the lowest severity that the realtime scanners should report. Vulnerabilities at this severity and above are included. Changing severity threshold restarts the scan.";
 
             // cmbSeverityThreshold
             this.cmbSeverityThreshold.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
@@ -277,13 +279,21 @@ namespace ast_visual_studio_extension.CxPreferences
             // lblSeverityDescription: wraps, so it stays readable when the Options page is narrow
             this.lblSeverityDescription.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
             this.lblSeverityDescription.AutoSize = false;
-            this.lblSeverityDescription.ForeColor = System.Drawing.SystemColors.GrayText;
-            this.lblSeverityDescription.Location = new System.Drawing.Point(8, 104);
+            this.lblSeverityDescription.Location = new System.Drawing.Point(30, 104);
             this.lblSeverityDescription.Name = "lblSeverityDescription";
             this.lblSeverityDescription.Size = new System.Drawing.Size(20, 52);
             this.lblSeverityDescription.TabIndex = 2;
             // The text contains '&' (for example "Critical & High"); without this WinForms treats it as a shortcut key marker
             this.lblSeverityDescription.UseMnemonic = false;
+
+            // picSeverityInfo: info icon that marks the description of the selected threshold
+            this.picSeverityInfo.Image = System.Drawing.SystemIcons.Information.ToBitmap();
+            this.picSeverityInfo.Location = new System.Drawing.Point(8, 104);
+            this.picSeverityInfo.Name = "picSeverityInfo";
+            this.picSeverityInfo.Size = new System.Drawing.Size(20, 20);
+            this.picSeverityInfo.SizeMode = System.Windows.Forms.PictureBoxSizeMode.StretchImage;
+            this.picSeverityInfo.TabIndex = 3;
+            this.picSeverityInfo.TabStop = false;
 
             // --- MCP Group (FIXED SECTION) ---
             this.mcpGroupBox.Text = "Checkmarx: MCP";
@@ -412,6 +422,7 @@ namespace ast_visual_studio_extension.CxPreferences
         private System.Windows.Forms.GroupBox severityGroupBox;
         private System.Windows.Forms.Label lblSeverityThreshold;
         private System.Windows.Forms.Label lblSeverityDescription;
+        private System.Windows.Forms.PictureBox picSeverityInfo;
         private System.Windows.Forms.ComboBox cmbSeverityThreshold;
         private System.Windows.Forms.Panel spacerSeverity;
         private System.Windows.Forms.GroupBox mcpGroupBox;

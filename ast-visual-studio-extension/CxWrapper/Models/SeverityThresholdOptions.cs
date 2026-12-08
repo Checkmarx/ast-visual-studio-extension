@@ -4,17 +4,17 @@ namespace ast_visual_studio_extension.CxWrapper.Models
 {
     /// <summary>
     /// Severity threshold for the realtime scanners: only findings at or above the chosen level are returned.
-    /// Maps the Settings dropdown to the CLI '--severity-threshold' value (info, low, medium, high, critical).
+    /// Maps the Settings dropdown to the CLI '--severity-threshold' value (low, medium, high, critical).
     /// </summary>
     public static class SeverityThresholdOptions
     {
         /// <summary>Level used when the user has not chosen one yet.</summary>
         public const string DEFAULT_LEVEL = "High";
 
-        /// <summary>Dropdown entries, lowest severity first. Choosing "Info" shows everything.</summary>
-        private static readonly string[] OptionValues = { "Info", "Low", "Medium", "High", "Critical" };
+        /// <summary>Dropdown entries, most severe first. Choosing "Low" shows everything.</summary>
+        private static readonly string[] OptionValues = { "Critical", "High", "Medium", "Low" };
 
-        /// <summary>Dropdown entries, lowest severity first. Returns a copy, so callers cannot change the shared list.</summary>
+        /// <summary>Dropdown entries, most severe first. Returns a copy, so callers cannot change the shared list.</summary>
         public static string[] Options => (string[])OptionValues.Clone();
 
         /// <summary>
@@ -73,17 +73,16 @@ namespace ast_visual_studio_extension.CxWrapper.Models
 
         /// <summary>
         /// Helper text for the Settings page: which vulnerabilities the realtime scanners report at the given level.
-        /// Levels are listed from the most severe down to the chosen one, and Malicious packages are always reported.
+        /// Levels are listed from the most severe down to the chosen one, and Malicious vulnerabilities are always reported.
         /// </summary>
         public static string Describe(string level)
         {
             string normalized = Normalize(level);
             int index = Array.IndexOf(OptionValues, normalized);
-            string[] shown = new string[OptionValues.Length - index];
-            Array.Copy(OptionValues, index, shown, 0, shown.Length);
-            Array.Reverse(shown);
+            string[] shown = new string[index + 1];
+            Array.Copy(OptionValues, 0, shown, 0, shown.Length);
 
-            return "Realtime scanners will report " + JoinLevels(shown) + " vulnerabilities. Malicious packages are always reported.";
+            return "Realtime scanners will report " + JoinLevels(shown) + " vulnerabilities. Malicious vulnerabilities are always reported.";
         }
 
         // "Critical, High, Medium & Low"
