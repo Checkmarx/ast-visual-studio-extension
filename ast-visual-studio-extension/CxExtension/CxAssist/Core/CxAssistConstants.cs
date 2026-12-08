@@ -125,6 +125,21 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             return text;
         }
 
+        /// <summary>
+        /// Formats an OSS package for display as "name@version" (shared by the Findings tree and Error List).
+        /// Prefers the title over the package name and strips CVE/Malicious markers.
+        /// </summary>
+        public static string FormatOssPackageDisplayName(string title, string packageName, string packageVersion)
+        {
+            string name = !string.IsNullOrEmpty(title) ? title : (packageName ?? "");
+            name = StripCveFromDisplayName(name);
+            if (string.IsNullOrEmpty(packageVersion))
+                return name;
+            string version = "@" + packageVersion;
+            // Scanner titles already include @version; append it only for bare names.
+            return name.EndsWith(version, StringComparison.Ordinal) ? name : name + version;
+        }
+
         /// <summary>Formats secret title for display: kebab-case to Title-Case (e.g. "generic-api-key" → "Generic-Api-Key"). Reference formatTitle.</summary>
         public static string FormatSecretTitle(string title)
         {
