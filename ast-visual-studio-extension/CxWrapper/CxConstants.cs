@@ -130,7 +130,6 @@ namespace ast_visual_studio_extension.CxCLI
         public static string FLAG_REPO_URL => "--repo-url";
         public static string FLAG_API_VERSION => "--api-version";
         public static string FLAG_EVENT_ATTRIBUTES => "--event-attributes";
-        public static string TELEMETRY_UNKNOWN_FLAG_MARKER => "unknown flag: --";
         public static int TELEMETRY_TIMEOUT_MS => 30000;
         public static string PLUGIN_TYPE_IDE => "IDE";
         public static string TELEMETRY_TYPE_INSTALL => "install";
@@ -177,7 +176,6 @@ namespace ast_visual_studio_extension.CxCLI
 
         /** TELEMETRY LOGGING **/
         public static string LOG_RUNNING_TELEMETRY_AI_CMD => "Executing telemetry AI event with provider: {0}, type: {1}, subType: {2}";
-        public static string LOG_TELEMETRY_LEGACY_MODE => "Telemetry: CLI does not support the analytics flags; using the legacy event format for this session.";
 
         /** FILE EXTENSIONS **/
         public static string EXTENSION_JSON => ".json";

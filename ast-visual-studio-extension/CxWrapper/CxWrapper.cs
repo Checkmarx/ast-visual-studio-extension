@@ -1131,13 +1131,8 @@ namespace ast_visual_studio_extension.CxCLI
             ExecuteCliCommand(arguments, line => line);
         }
 
-        // Set once the CLI rejects the analytics flags; stays for the rest of the VS session.
-        private static volatile bool _telemetryLegacyMode;
-
         /// <summary>
         /// Sends one analytics event through <c>cx telemetry ai</c>.
-        /// If the CLI does not know the analytics flags yet, the event is resent once in the previous
-        /// format and the legacy format is used for the rest of the session.
         /// </summary>
         /// <param name="telemetryEvent">Event to send.</param>
         /// <returns>True when the CLI accepted the event; false when it was skipped or rejected.</returns>
@@ -1148,12 +1143,7 @@ namespace ast_visual_studio_extension.CxCLI
             LogInfoNeutralized(string.Format(CxConstants.LOG_RUNNING_TELEMETRY_AI_CMD,
                 telemetryEvent.AiProvider, telemetryEvent.Type, telemetryEvent.SubType));
 
-            if (_telemetryLegacyMode)
-            {
-                return SendLegacyTelemetryEvent(telemetryEvent);
-            }
-
-            string output = ExecuteCliCommand(BuildTelemetryArguments(telemetryEvent), line => line, out int exitCode, CxConstants.TELEMETRY_TIMEOUT_MS);
+            ExecuteCliCommand(BuildTelemetryArguments(telemetryEvent), line => line, out int exitCode, CxConstants.TELEMETRY_TIMEOUT_MS);
             if (exitCode == Execution.TIMEOUT_EXIT_CODE)
             {
                 LogWarnNeutralized("Telemetry: CLI did not answer in time; the event was dropped.");
@@ -1161,41 +1151,8 @@ namespace ast_visual_studio_extension.CxCLI
             }
             if (exitCode == 0) return true;
 
-            if (IsUnknownFlagError(output))
-            {
-                _telemetryLegacyMode = true;
-                LogWarnNeutralized(CxConstants.LOG_TELEMETRY_LEGACY_MODE);
-                return SendLegacyTelemetryEvent(telemetryEvent);
-            }
-
             LogWarnNeutralized($"Telemetry: CLI rejected the event with exit code {exitCode}.");
             return false;
-        }
-
-        private bool SendLegacyTelemetryEvent(TelemetryEvent e)
-        {
-            // The previous format only carries remediation clicks; install, login and scan events cannot be expressed in it.
-            if (!string.Equals(e.Type, "click", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            try
-            {
-                TelemetryAIEvent(e.AiProvider, e.Type, e.SubType, e.Engine, e.ProblemSeverity, e.ScanType, e.Status, e.TotalCount);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                LogWarnNeutralized($"Telemetry: CLI rejected the legacy event: {ex.Message}");
-                return false;
-            }
-        }
-
-        private static bool IsUnknownFlagError(string output)
-        {
-            return output != null
-                && output.IndexOf(CxConstants.TELEMETRY_UNKNOWN_FLAG_MARKER, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         /// <summary>

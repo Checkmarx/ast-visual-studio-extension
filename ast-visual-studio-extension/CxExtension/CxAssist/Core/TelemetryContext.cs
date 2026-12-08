@@ -10,9 +10,6 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
     /// </summary>
     internal static class TelemetryContext
     {
-        /// <summary>Same value as the other Checkmarx plugins send for this extension.</summary>
-        internal const string PLUGIN_NAME = "Checkmarx One Assist";
-
         private static readonly Lazy<string> _agentVersion = new Lazy<string>(ReadVisualStudioVersion);
 
         /// <summary>Version of the running Visual Studio (devenv.exe product version), or empty if unknown.</summary>
@@ -27,9 +24,6 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             telemetryEvent.AgentVersion = AgentVersion;
             telemetryEvent.CxPluginVersion = CxPluginVersion;
             telemetryEvent.PluginType = CxConstants.PLUGIN_TYPE_IDE;
-            if (telemetryEvent.EventAttributes == null)
-                telemetryEvent.EventAttributes = new System.Collections.Generic.Dictionary<string, string>();
-            telemetryEvent.EventAttributes["pluginName"] = PLUGIN_NAME;
             return telemetryEvent;
         }
 
