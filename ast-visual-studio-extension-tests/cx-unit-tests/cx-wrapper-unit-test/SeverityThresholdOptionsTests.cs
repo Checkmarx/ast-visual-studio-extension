@@ -82,12 +82,12 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         }
 
         [Theory]
-        [InlineData("Low", "Realtime scanners will report Critical, High, Medium & Low vulnerabilities. Malicious vulnerabilities are always reported.")]
-        [InlineData("Medium", "Realtime scanners will report Critical, High & Medium vulnerabilities. Malicious vulnerabilities are always reported.")]
-        [InlineData("High", "Realtime scanners will report Critical & High vulnerabilities. Malicious vulnerabilities are always reported.")]
-        [InlineData("Critical", "Realtime scanners will report Critical vulnerabilities. Malicious vulnerabilities are always reported.")]
-        [InlineData("high", "Realtime scanners will report Critical & High vulnerabilities. Malicious vulnerabilities are always reported.")]
-        [InlineData(null, "Realtime scanners will report Critical & High vulnerabilities. Malicious vulnerabilities are always reported.")]
+        [InlineData("Low", "Low: Realtime scanners will report Critical, High, Medium & Low vulnerabilities. Malicious vulnerabilities are always reported.")]
+        [InlineData("Medium", "Medium: Realtime scanners will report Critical, High & Medium vulnerabilities. Malicious vulnerabilities are always reported.")]
+        [InlineData("High", "High: Realtime scanners will report Critical & High vulnerabilities. Malicious vulnerabilities are always reported.")]
+        [InlineData("Critical", "Critical: Realtime scanners will report Critical vulnerabilities. Malicious vulnerabilities are always reported.")]
+        [InlineData("high", "High: Realtime scanners will report Critical & High vulnerabilities. Malicious vulnerabilities are always reported.")]
+        [InlineData(null, "High: Realtime scanners will report Critical & High vulnerabilities. Malicious vulnerabilities are always reported.")]
         public void Describe_ListsWhatTheUserWillSee(string level, string expected)
         {
             Assert.Equal(expected, SeverityThresholdOptions.Describe(level));

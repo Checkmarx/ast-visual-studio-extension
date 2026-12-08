@@ -72,7 +72,7 @@ namespace ast_visual_studio_extension.CxWrapper.Models
         }
 
         /// <summary>
-        /// Helper text for the Settings page: which vulnerabilities the realtime scanners report at the given level.
+        /// Helper text for the Settings page, prefixed with the chosen level: which vulnerabilities the realtime scanners report at the given level.
         /// Levels are listed from the most severe down to the chosen one, and Malicious vulnerabilities are always reported.
         /// </summary>
         public static string Describe(string level)
@@ -82,7 +82,7 @@ namespace ast_visual_studio_extension.CxWrapper.Models
             string[] shown = new string[index + 1];
             Array.Copy(OptionValues, 0, shown, 0, shown.Length);
 
-            return "Realtime scanners will report " + JoinLevels(shown) + " vulnerabilities. Malicious vulnerabilities are always reported.";
+            return normalized + ": Realtime scanners will report " + JoinLevels(shown) + " vulnerabilities. Malicious vulnerabilities are always reported.";
         }
 
         // "Critical, High, Medium & Low"
