@@ -95,6 +95,19 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         {
             Assert.Equal("--agent", CxConstants.FLAG_AGENT);
         }
+
+        [Fact]
+        public void TELEMETRY_TIMEOUT_MS_Is30Seconds()
+        {
+            Assert.Equal(30000, CxConstants.TELEMETRY_TIMEOUT_MS);
+        }
+
+        [Fact]
+        public void TELEMETRY_STATUS_Values_MatchTechnicalDesign()
+        {
+            Assert.Equal("Success", CxConstants.TELEMETRY_STATUS_SUCCESS);
+            Assert.Equal("Failure", CxConstants.TELEMETRY_STATUS_FAILURE);
+        }
     }
 }
 
