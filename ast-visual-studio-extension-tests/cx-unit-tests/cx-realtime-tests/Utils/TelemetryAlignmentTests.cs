@@ -7,7 +7,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
     public class TelemetryAlignmentTests
     {
         [Fact]
-        public void ApplyCommonFields_KeepsExistingAttributes()
+        public void ApplyCommonFields_AddsPluginNameAndKeepsExistingAttributes()
         {
             var telemetryEvent = new TelemetryEvent
             {
@@ -16,8 +16,17 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
 
             TelemetryContext.ApplyCommonFields(telemetryEvent);
 
+            Assert.Equal("Checkmarx One Assist", telemetryEvent.EventAttributes["pluginName"]);
             Assert.Equal("X-1", telemetryEvent.EventAttributes["vulnerabilityId"]);
             Assert.Equal("IDE", telemetryEvent.PluginType);
+        }
+
+        [Fact]
+        public void ApplyCommonFields_CreatesAttributesWhenMissing()
+        {
+            var telemetryEvent = TelemetryContext.ApplyCommonFields(new TelemetryEvent());
+
+            Assert.Equal("Checkmarx One Assist", telemetryEvent.EventAttributes["pluginName"]);
         }
 
         [Fact]

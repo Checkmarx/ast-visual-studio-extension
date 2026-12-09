@@ -132,6 +132,8 @@ namespace ast_visual_studio_extension.CxCLI
         public static string FLAG_EVENT_ATTRIBUTES => "--event-attributes";
         public static int TELEMETRY_TIMEOUT_MS => 30000;
         public static string PLUGIN_TYPE_IDE => "IDE";
+        public static string TELEMETRY_AGENT => "Visual Studio";
+        public static string TELEMETRY_PLUGIN_NAME => "Checkmarx One Assist";
         public static string TELEMETRY_TYPE_INSTALL => "install";
         public static string TELEMETRY_TYPE_AUTHENTICATION => "authentication";
         public static string TELEMETRY_STATUS_SUCCESS => "success";

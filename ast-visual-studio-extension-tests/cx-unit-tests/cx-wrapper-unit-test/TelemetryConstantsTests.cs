@@ -108,6 +108,13 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
             Assert.Equal("success", CxConstants.TELEMETRY_STATUS_SUCCESS);
             Assert.Equal("failure", CxConstants.TELEMETRY_STATUS_FAILURE);
         }
+
+        [Fact]
+        public void TELEMETRY_AGENT_IsPlainVisualStudio_WithoutVersion()
+        {
+            Assert.Equal("Visual Studio", CxConstants.TELEMETRY_AGENT);
+            Assert.NotEqual(CxConstants.EXTENSION_AGENT, CxConstants.TELEMETRY_AGENT);
+        }
     }
 }
 

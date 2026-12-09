@@ -82,12 +82,12 @@ namespace ast_visual_studio_extension.CxCLI
         /// <summary>
         /// Runs cx.exe and returns captured stdout (fallback: stderr) with process exit code, without throwing on non-zero exit.
         /// </summary>
-        private string ExecuteCliCommand(List<string> arguments, Func<string, string> resultHandler, out int exitCode, int timeoutMs = System.Threading.Timeout.Infinite)
+        private string ExecuteCliCommand(List<string> arguments, Func<string, string> resultHandler, out int exitCode, int timeoutMs = System.Threading.Timeout.Infinite, string agent = null)
         {
             try
             {
                 arguments.Add(CxConstants.FLAG_AGENT);
-                arguments.Add(CxConstants.EXTENSION_AGENT);
+                arguments.Add(agent ?? CxConstants.EXTENSION_AGENT);
 
                 string commandLine = $"cx.exe {string.Join(" ", arguments)}";
                 logger.Info($"Executing CLI command: {commandLine}");
@@ -1143,7 +1143,7 @@ namespace ast_visual_studio_extension.CxCLI
             LogInfoNeutralized(string.Format(CxConstants.LOG_RUNNING_TELEMETRY_AI_CMD,
                 telemetryEvent.AiProvider, telemetryEvent.Type, telemetryEvent.SubType));
 
-            ExecuteCliCommand(BuildTelemetryArguments(telemetryEvent), line => line, out int exitCode, CxConstants.TELEMETRY_TIMEOUT_MS);
+            ExecuteCliCommand(BuildTelemetryArguments(telemetryEvent), line => line, out int exitCode, CxConstants.TELEMETRY_TIMEOUT_MS, CxConstants.TELEMETRY_AGENT);
             if (exitCode == Execution.TIMEOUT_EXIT_CODE)
             {
                 LogWarnNeutralized("Telemetry: CLI did not answer in time; the event was dropped.");

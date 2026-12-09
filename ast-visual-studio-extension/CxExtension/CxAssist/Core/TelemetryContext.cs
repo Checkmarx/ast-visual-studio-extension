@@ -24,6 +24,9 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             telemetryEvent.AgentVersion = AgentVersion;
             telemetryEvent.CxPluginVersion = CxPluginVersion;
             telemetryEvent.PluginType = CxConstants.PLUGIN_TYPE_IDE;
+            if (telemetryEvent.EventAttributes == null)
+                telemetryEvent.EventAttributes = new System.Collections.Generic.Dictionary<string, string>();
+            telemetryEvent.EventAttributes["pluginName"] = CxConstants.TELEMETRY_PLUGIN_NAME;
             return telemetryEvent;
         }
 
