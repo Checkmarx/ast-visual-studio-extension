@@ -101,6 +101,6 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         }
 
         internal static string UtcNowIso() =>
-            DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+            DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
     }
 }

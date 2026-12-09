@@ -134,8 +134,8 @@ namespace ast_visual_studio_extension.CxCLI
         public static string PLUGIN_TYPE_IDE => "IDE";
         public static string TELEMETRY_TYPE_INSTALL => "install";
         public static string TELEMETRY_TYPE_AUTHENTICATION => "authentication";
-        public static string TELEMETRY_STATUS_SUCCESS => "Success";
-        public static string TELEMETRY_STATUS_FAILURE => "Failure";
+        public static string TELEMETRY_STATUS_SUCCESS => "success";
+        public static string TELEMETRY_STATUS_FAILURE => "failure";
 
 
         /** EXCEPTIONS **/

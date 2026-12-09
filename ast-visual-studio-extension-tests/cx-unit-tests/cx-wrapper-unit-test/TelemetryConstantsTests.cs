@@ -103,10 +103,10 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         }
 
         [Fact]
-        public void TELEMETRY_STATUS_Values_MatchTechnicalDesign()
+        public void TELEMETRY_STATUS_Values_MatchReferencePayloads()
         {
-            Assert.Equal("Success", CxConstants.TELEMETRY_STATUS_SUCCESS);
-            Assert.Equal("Failure", CxConstants.TELEMETRY_STATUS_FAILURE);
+            Assert.Equal("success", CxConstants.TELEMETRY_STATUS_SUCCESS);
+            Assert.Equal("failure", CxConstants.TELEMETRY_STATUS_FAILURE);
         }
     }
 }
