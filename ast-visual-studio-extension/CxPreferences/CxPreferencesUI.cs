@@ -391,11 +391,19 @@ namespace ast_visual_studio_extension.CxPreferences
                 }
 
                 var config = preferencesModule.GetCxConfig();
-                await Task.Run(() =>
+                try
                 {
-                    var cxWrapper = new CxCLI.CxWrapper(config, typeof(CxPreferencesUI));
-                    cxWrapper.AuthValidate();
-                });
+                    await Task.Run(() =>
+                    {
+                        var cxWrapper = new CxCLI.CxWrapper(config, typeof(CxPreferencesUI));
+                        cxWrapper.AuthValidate();
+                    });
+                }
+                catch (Exception ex)
+                {
+                    LoginTelemetry.OnLoginFailed(config, ex);
+                    throw;
+                }
 
                 SetAuthState(true);
                 LoginTelemetry.OnSilentAuthenticationSucceeded(config);

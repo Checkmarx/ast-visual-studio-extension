@@ -50,7 +50,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
             var scanEvent = ScanTelemetry.BuildEvent(ScannerType.IaC, null, null);
 
             Assert.Equal(0, scanEvent.TotalCount);
-            Assert.Equal("kics", scanEvent.Engine);
+            Assert.Equal("iac", scanEvent.Engine);
         }
 
         [Fact]
@@ -67,8 +67,8 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
 
         [Theory]
         [InlineData(ScannerType.OSS, "oss")]
-        [InlineData(ScannerType.Secrets, "secretdetection")]
-        [InlineData(ScannerType.IaC, "kics")]
+        [InlineData(ScannerType.Secrets, "secrets")]
+        [InlineData(ScannerType.IaC, "iac")]
         [InlineData(ScannerType.ASCA, "asca")]
         [InlineData(ScannerType.Containers, "containers")]
         public void BuildEvent_MapsEveryEngine(ScannerType scanner, string expectedEngine)

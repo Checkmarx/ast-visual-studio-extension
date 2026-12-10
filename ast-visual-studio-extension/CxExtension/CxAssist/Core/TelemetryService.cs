@@ -111,26 +111,49 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             }
         }
 
+        private static readonly object QueueLock = new object();
+        private static Task _queueTail = Task.CompletedTask;
+
         /// <summary>
-        /// Single entry point for analytics events. Adds the fields common to every event and sends
-        /// the event on a background thread. Never throws and never blocks the caller.
+        /// Runs the jobs one after another in the order they were enqueued. The CLI creates the session id
+        /// on the login event, so a scan or click event must never overtake the login that precedes it.
+        /// </summary>
+        internal static Task<bool> Enqueue(Func<Task<bool>> job)
+        {
+            lock (QueueLock)
+            {
+                Task<bool> next = _queueTail.ContinueWith(_ => job(), TaskScheduler.Default).Unwrap();
+                _queueTail = next;
+                return next;
+            }
+        }
+
+        /// <summary>
+        /// Single entry point for analytics events. Queues the event (in order) and returns at once.
+        /// Never throws and never blocks the caller.
         /// </summary>
         internal static void Send(TelemetryEvent telemetryEvent)
         {
             if (telemetryEvent == null) return;
-            _ = ThreadHelper.JoinableTaskFactory.RunAsync(() => SendAsync(telemetryEvent));
+            _ = SendAsync(telemetryEvent);
         }
 
         /// <summary>
         /// Same as <see cref="Send"/> but awaitable. Returns true only when the CLI accepted the event.
+        /// The event is queued synchronously, so calling this before another send fixes their order.
         /// </summary>
         /// <param name="telemetryEvent">Event to send.</param>
         /// <param name="config">
         /// Credentials to use. Pass the config of a login in progress; when null, the saved settings are used.
         /// </param>
-        internal static async System.Threading.Tasks.Task<bool> SendAsync(TelemetryEvent telemetryEvent, CxConfig config = null)
+        internal static Task<bool> SendAsync(TelemetryEvent telemetryEvent, CxConfig config = null)
         {
-            if (telemetryEvent == null) return false;
+            if (telemetryEvent == null) return Task.FromResult(false);
+            return Enqueue(() => SendCoreAsync(telemetryEvent, config));
+        }
+
+        private static async Task<bool> SendCoreAsync(TelemetryEvent telemetryEvent, CxConfig config)
+        {
             try
             {
                 TelemetryContext.ApplyCommonFields(telemetryEvent);
@@ -164,8 +187,8 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             switch (scanner)
             {
                 case ScannerType.OSS: return "oss";
-                case ScannerType.Secrets: return "secretdetection";
-                case ScannerType.IaC: return "kics";
+                case ScannerType.Secrets: return "secrets";
+                case ScannerType.IaC: return "iac";
                 case ScannerType.ASCA: return "asca";
                 case ScannerType.Containers: return "containers";
                 default: return "oss";

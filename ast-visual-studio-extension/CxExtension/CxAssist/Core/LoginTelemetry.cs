@@ -20,6 +20,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         internal const string INSTALL_SUCCESS_MESSAGE = "Plugin installed successfully.";
 
         private static int _installSendInProgress;
+        private static int _launchLoginSent;
         private static int _failureSendInProgress;
 
         /// <summary>
@@ -27,6 +28,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         /// </summary>
         internal static void OnLoginSucceeded(CxConfig config)
         {
+            Interlocked.Exchange(ref _launchLoginSent, 1);
             RunInBackground(async () =>
             {
                 await TelemetryService.SendAsync(BuildLoginEvent(success: true, failure: null), config);
@@ -50,12 +52,17 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         }
 
         /// <summary>
-        /// Call after a silent (startup) sign-in succeeded. No Login event, but a pending Installation event is sent.
+        /// Call after a silent (startup) sign-in succeeded. Sends one Login event per Visual Studio launch, so the CLI
+        /// creates its session id before the first scan event, then any pending failures and Installation event.
+        /// The event is queued before this method returns, ahead of every scan event that follows.
         /// </summary>
         internal static void OnSilentAuthenticationSucceeded(CxConfig config)
         {
+            bool sendLogin = Interlocked.Exchange(ref _launchLoginSent, 1) == 0;
             RunInBackground(async () =>
             {
+                if (sendLogin)
+                    await TelemetryService.SendAsync(BuildLoginEvent(success: true, failure: null), config);
                 await SendPendingFailuresAsync(config);
                 await SendInstallationEventIfPendingAsync(config);
             });
