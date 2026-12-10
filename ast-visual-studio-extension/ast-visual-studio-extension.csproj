@@ -337,7 +337,7 @@
     </PackageReference>
     <PackageReference Include="System.Json" Version="4.7.1" />
     <PackageReference Include="System.Resources.Extensions" Version="8.0.0" />
-	<PackageReference Include="System.Text.Json" Version="10.0.16" />
+	<PackageReference Include="System.Text.Json" Version="9.0.23" />
     <PackageReference Include="SharpVectors" Version="1.8.4.0" />
   </ItemGroup>
   <ItemGroup>
