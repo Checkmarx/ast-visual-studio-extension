@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core.Models;
+using ast_visual_studio_extension.CxWrapper.Models;
 using Newtonsoft.Json;
 
 namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore
@@ -255,7 +256,11 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore
         /// that have no remaining active references. Saves to disk and raises IgnoreDataChanged.
         /// (JetBrains <c>removeIgnoreEntriesForFileIfEmpty</c> parity.)
         /// </summary>
-        public static bool PruneStaleFileReferences(string relativePath, HashSet<string> stillPresentLines)
+        /// <param name="severityThreshold">
+        /// The confirmed Severity Threshold. Entries below it are left alone: the CLI no longer returns them, so they
+        /// are missing from the scan results because of the threshold, not because the code changed.
+        /// </param>
+        public static bool PruneStaleFileReferences(string relativePath, HashSet<string> stillPresentLines, string severityThreshold = null)
         {
             if (string.IsNullOrEmpty(relativePath)) return false;
             bool anyChanged = false;
@@ -266,6 +271,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore
                 {
                     var entry = kv.Value;
                     if (entry?.Type != ScannerType.ASCA || entry.Files == null) continue;
+                    if (!SeverityThresholdOptions.MeetsThreshold(entry.Severity, severityThreshold)) continue;
                     foreach (var fileRef in entry.Files)
                     {
                         if (!fileRef.Active) continue;

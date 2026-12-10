@@ -87,6 +87,9 @@ namespace ast_visual_studio_extension.CxExtension
 
                 ConfigureLog4net();
 
+                // Load the Assist settings page so the Severity Threshold is known before any UI reads it.
+                GetDialogPage(typeof(CxOneAssistSettingsModule));
+
                 // Command to create Checkmarx extension main window
                 await CxWindowCommand.InitializeAsync(this);
 
@@ -108,6 +111,7 @@ namespace ast_visual_studio_extension.CxExtension
                 Debug.WriteLine("CxWindowPackage: Error List sync initialized");
 
                 // JetBrains GlobalScannerController.settingsApplied → syncAll: resync realtime when Assist prefs change (no tool window required).
+                CxOneAssistSettingsModule.SeverityThresholdChanged += OnSeverityThresholdChanged;
                 CxOneAssistSettingsModule.RealtimeAssistSettingsChanged += OnRealtimeAssistSettingsApplied;
 
                 // Unregister realtime scanners on logout from any UI. Login/register + full rescan runs from
@@ -230,6 +234,7 @@ namespace ast_visual_studio_extension.CxExtension
                     this.JoinableTaskFactory.Run(async () =>
                     {
                         await this.JoinableTaskFactory.SwitchToMainThreadAsync();
+                        CxOneAssistSettingsModule.SeverityThresholdChanged -= OnSeverityThresholdChanged;
                         CxOneAssistSettingsModule.RealtimeAssistSettingsChanged -= OnRealtimeAssistSettingsApplied;
                         CxPreferencesUI.AuthStateChanged -= OnGlobalAssistAuthStateChanged;
                         _solutionEventHandler?.Unregister();
@@ -249,8 +254,15 @@ namespace ast_visual_studio_extension.CxExtension
             base.Dispose(disposing);
         }
 
+        // Set when the Severity Threshold changed; the next settings-applied resync then rescans every open document.
+        private int _rescanAllOpenDocuments;
+
+        private void OnSeverityThresholdChanged(object sender, EventArgs e)
+            => Interlocked.Exchange(ref _rescanAllOpenDocuments, 1);
+
         private void OnRealtimeAssistSettingsApplied(object sender, EventArgs e)
         {
+            bool rescanAllOpenDocuments = Interlocked.Exchange(ref _rescanAllOpenDocuments, 0) == 1;
             _ = JoinableTaskFactory.RunAsync(async () =>
             {
                 await JoinableTaskFactory.SwitchToMainThreadAsync();
@@ -258,7 +270,12 @@ namespace ast_visual_studio_extension.CxExtension
                 // Clear findings from disabled scanners only (user toggled scanner off)
                 CxAssistDisplayCoordinator.ClearFindingsFromDisabledScanners();
 
-                await RealtimeScannerHost.ResyncFromPersistedSettingsAsync(this, typeof(CxWindowPackage));
+                // Findings below a raised threshold go away immediately. Findings for closed files are kept: they are
+                // not rescanned, so clearing them would lose results until each file is reopened.
+                if (rescanAllOpenDocuments)
+                    CxAssistDisplayCoordinator.RemoveFindingsBelowThreshold(CxOneAssistSettingsModule.CurrentSeverityThreshold);
+
+                await RealtimeScannerHost.ResyncFromPersistedSettingsAsync(this, typeof(CxWindowPackage), rescanAllOpenDocuments);
             });
         }
 

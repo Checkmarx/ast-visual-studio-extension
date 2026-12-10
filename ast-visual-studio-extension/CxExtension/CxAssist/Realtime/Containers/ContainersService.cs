@@ -1,3 +1,4 @@
+using ast_visual_studio_extension.CxPreferences;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core.Models;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Base;
@@ -94,8 +95,11 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Containers
                     return 0;
                 }
 
+                // Capture once: the CLI call and the result mapping must use the same level even if settings change mid-scan.
+                string severityThreshold = CxOneAssistSettingsModule.CurrentSeverityThreshold;
+
                 // CLI: cx scan containers-realtime has no --engine; _containersTool is only used for CheckEngineExistAsync above.
-                var results = await GetWrapper().ContainersRealtimeScanAsync(tempFilePath, ignoredFilePath: null);
+                var results = await GetWrapper().ContainersRealtimeScanAsync(tempFilePath, ignoredFilePath: null, severityThreshold: severityThreshold);
 
             if (results == null)
             {
@@ -112,8 +116,8 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Containers
                 int imageCount = results.Images.Count;
                 OutputPaneWriter.WriteLine($"{ScannerName} scanner: {imageCount} image(s) with vulnerabilities — {Path.GetFileName(sourceFilePath)}");
 
-                var mappedResults = VulnerabilityMapper.FromContainers(results.Images, sourceFilePath);
-                CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults);
+                var mappedResults = VulnerabilityMapper.FromContainers(results.Images, sourceFilePath, severityThreshold);
+                CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults, severityThreshold);
                 return mappedResults.Count;
             }
             catch (Exception ex)

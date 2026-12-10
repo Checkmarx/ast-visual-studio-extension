@@ -1,4 +1,5 @@
 using ast_visual_studio_extension.CxExtension.CxAssist.Core;
+using ast_visual_studio_extension.CxPreferences;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core.Models;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Base;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Utils;
@@ -55,7 +56,10 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Asca
         {
             try
             {
-                var results = await GetWrapper().ScanAscaAsync(tempFilePath, ascaLatestVersion: false);
+                // Capture once: the CLI call and the result mapping must use the same level even if settings change mid-scan.
+                string severityThreshold = CxOneAssistSettingsModule.CurrentSeverityThreshold;
+
+                var results = await GetWrapper().ScanAscaAsync(tempFilePath, ascaLatestVersion: false, severityThreshold: severityThreshold);
 
                 if (results?.ScanDetails == null || results.ScanDetails.Count == 0)
                 {
@@ -67,7 +71,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Asca
                 OutputPaneWriter.WriteLine($"{ScannerName} scanner: {issueCount} issue(s) found — {Path.GetFileName(sourceFilePath)}");
 
                 var mappedResults = VulnerabilityMapper.FromAsca(results.ScanDetails, sourceFilePath);
-                CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults);
+                CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults, severityThreshold);
                 return mappedResults.Count;
             }
             catch (Exception ex)

@@ -394,6 +394,65 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime
         }
 
         /// <summary>
+        /// Scans every document currently open in the editor (active one first) with all scanners.
+        /// Used when the Severity Threshold changes, so findings in background tabs are not left stale.
+        /// Each scanner skips files it does not handle. A failure on one file or scanner is logged and does not
+        /// stop the others.
+        /// </summary>
+        /// <param name="shouldContinue">
+        /// Checked before every scan. Returning false (for example because the scanners were stopped or replaced,
+        /// as on logout) ends the sweep.
+        /// </param>
+        public async Task TriggerOpenDocumentsScanAsync(Func<bool> shouldContinue = null)
+        {
+            List<string> ordered;
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                var dte = ServiceProvider.GlobalProvider?.GetService(typeof(EnvDTE.DTE)) as EnvDTE.DTE;
+                if (dte?.Documents == null)
+                    return;
+
+                string activePath = dte.ActiveDocument?.FullName;
+                var paths = new List<string>();
+                foreach (EnvDTE.Document document in dte.Documents)
+                {
+                    string path = document?.FullName;
+                    if (!string.IsNullOrEmpty(path))
+                        paths.Add(path);
+                }
+
+                ordered = paths
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderByDescending(p => string.Equals(p, activePath, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                OutputPaneWriter.WriteWarning($"TriggerOpenDocumentsScanAsync could not list open documents: {ex.Message}");
+                return;
+            }
+
+            foreach (string path in ordered)
+            {
+                foreach (var scanner in _scanners.ToList())
+                {
+                    if (shouldContinue != null && !shouldContinue())
+                        return;
+
+                    try
+                    {
+                        await scanner.InstantScanAsync(path);
+                    }
+                    catch (Exception ex)
+                    {
+                        OutputPaneWriter.WriteWarning($"Rescan of {Path.GetFileName(path)} failed: {ex.Message}");
+                    }
+                }
+            }
+        }
+
+        /// <summary>
         /// OSS-only solution manifest sweep. Other engines use <see cref="TriggerCurrentDocumentScanAsync"/> only.
         /// </summary>
         public async Task TriggerManifestRescanAsync()
