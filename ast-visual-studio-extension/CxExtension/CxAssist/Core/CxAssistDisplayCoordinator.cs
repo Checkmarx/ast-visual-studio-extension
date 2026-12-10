@@ -12,6 +12,8 @@ using ast_visual_studio_extension.CxExtension.CxAssist.Core.GutterIcons;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core.Markers;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore;
 using ast_visual_studio_extension.CxExtension.CxAssist.UI.FindingsWindow;
+using ast_visual_studio_extension.CxPreferences;
+using ast_visual_studio_extension.CxWrapper.Models;
 using System.Linq;
 
 namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
@@ -519,8 +521,13 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         /// <summary>
         /// Replaces stored and displayed findings for one scanner on a file, preserving findings from other scanners.
         /// Use for realtime scan results so an engine returning 0 issues does not clear sibling engines' issues on the same file.
+        /// <paramref name="severityThreshold"/> is the level the scan ran with; when omitted the current setting is used.
         /// </summary>
-        public static void MergeUpdateFindingsForScanner(string filePath, ScannerType scanner, List<Vulnerability> vulnerabilitiesFromScanner)
+        public static void MergeUpdateFindingsForScanner(
+            string filePath,
+            ScannerType scanner,
+            List<Vulnerability> vulnerabilitiesFromScanner,
+            string severityThreshold = null)
         {
             if (string.IsNullOrEmpty(filePath))
                 return;
@@ -532,6 +539,8 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             string key = NormalizePath(filePath);
             if (string.IsNullOrEmpty(key))
                 return;
+
+            string threshold = severityThreshold ?? CxOneAssistSettingsModule.CurrentSeverityThreshold;
 
             // Update in-memory store on whichever thread we are on — the lock makes it safe.
             List<Vulnerability> mergedForUi;
@@ -574,13 +583,13 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             {
                 // ASCA: match by ProblematicLine content (survives line shifts).
                 IgnoreManager.UpdateLineNumbersForFile(filePath, incoming);
-                IgnoreManager.RemoveIgnoreEntriesForFileIfEmpty(filePath, incoming, ast_visual_studio_extension.CxPreferences.CxOneAssistSettingsModule.CurrentSeverityThreshold);
+                IgnoreManager.RemoveIgnoreEntriesForFileIfEmpty(filePath, incoming, threshold);
             }
             else
             {
                 // OSS/Secrets/IaC/Containers: match by key, update line, remove stale entries.
                 // Entries below the Severity Threshold are never removed: the CLI simply no longer returns them.
-                IgnoreManager.UpdateLineNumbersForIgnoredEntries(filePath, scanner, incoming, ast_visual_studio_extension.CxPreferences.CxOneAssistSettingsModule.CurrentSeverityThreshold);
+                IgnoreManager.UpdateLineNumbersForIgnoredEntries(filePath, scanner, incoming, threshold);
             }
 
             CxAssistOutputPane.WriteToOutputPane(string.Format(CxAssistConstants.DECORATING_UI_FOR_FILE, mergedForUi.Count, filePath));
@@ -679,7 +688,8 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         /// <summary>
         /// Clears all findings from all files and notifies subscribers.
         /// Also clears gutter icons and underlines in all open files.
-        /// Called only on logout to completely remove all findings.
+        /// Called only on logout to completely remove all findings. The stores are cleared before this returns;
+        /// the open-editor markers are cleared on the UI thread without blocking the caller.
         /// </summary>
         public static void ClearAllFindings()
         {
@@ -694,10 +704,10 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
                 snapshot = new Dictionary<string, List<Vulnerability>>(StringComparer.OrdinalIgnoreCase);
             }
 
-            // Clear gutter icons and underlines for all files that had findings (UI thread)
+            // Clear gutter icons and underlines for all files that had findings (UI thread, not awaited)
             try
             {
-                Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.Run(async () =>
+                _ = Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
                 {
                     await Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
 
@@ -726,6 +736,78 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             // Notify subscribers (clears Findings window and Error List)
             IssuesUpdated?.Invoke(snapshot);
         }
+
+        /// <summary>
+        /// Removes findings below the given Severity Threshold from every file and refreshes the open editors, so a
+        /// raised threshold takes effect straight away. Findings for closed files that still meet the threshold are
+        /// kept (they are not rescanned), and nothing blocks the UI thread. Lowering the threshold cannot bring back
+        /// findings the CLI no longer returned; those need a rescan.
+        /// </summary>
+        public static void RemoveFindingsBelowThreshold(string severityThreshold)
+        {
+            IReadOnlyDictionary<string, List<Vulnerability>> snapshot;
+            var changedFiles = new List<string>();
+
+            lock (_lock)
+            {
+                foreach (var filePath in _rawFileToIssues.Keys.ToList())
+                {
+                    var kept = _rawFileToIssues[filePath]?.Where(v => MeetsThreshold(v, severityThreshold)).ToList();
+                    if (kept == null || kept.Count == 0)
+                        _rawFileToIssues.Remove(filePath);
+                    else
+                        _rawFileToIssues[filePath] = kept;
+                }
+
+                foreach (var filePath in _fileToIssues.Keys.ToList())
+                {
+                    var list = _fileToIssues[filePath];
+                    var kept = list?.Where(v => MeetsThreshold(v, severityThreshold)).ToList();
+                    if (kept != null && kept.Count == list.Count)
+                        continue;
+
+                    changedFiles.Add(filePath);
+                    if (kept == null || kept.Count == 0)
+                        _fileToIssues.Remove(filePath);
+                    else
+                        _fileToIssues[filePath] = kept;
+                }
+
+                var copy = new Dictionary<string, List<Vulnerability>>(_fileToIssues.Count, StringComparer.OrdinalIgnoreCase);
+                foreach (var kv in _fileToIssues)
+                    copy[kv.Key] = new List<Vulnerability>(kv.Value);
+                snapshot = copy;
+            }
+
+            if (changedFiles.Count == 0)
+                return;
+
+            try
+            {
+                _ = ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+                {
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                    foreach (var filePath in changedFiles)
+                    {
+                        var buffer = CxAssistGlyphTaggerProvider.ResolveBufferForOpenFile(filePath);
+                        if (buffer == null)
+                            continue;
+
+                        snapshot.TryGetValue(NormalizePath(filePath), out var remaining);
+                        await ApplyGutterAndErrorTaggersToBufferCoreAsync(buffer, remaining ?? new List<Vulnerability>());
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                CxAssistErrorHandler.LogAndSwallow(ex, "DisplayCoordinator.RemoveFindingsBelowThreshold.UI");
+            }
+
+            IssuesUpdated?.Invoke(snapshot);
+        }
+
+        private static bool MeetsThreshold(Vulnerability vulnerability, string severityThreshold)
+            => SeverityThresholdOptions.MeetsThreshold(vulnerability.Severity.ToString(), severityThreshold);
 
         /// <summary>
         /// Clears findings only from disabled scanners, preserving findings from enabled scanners.

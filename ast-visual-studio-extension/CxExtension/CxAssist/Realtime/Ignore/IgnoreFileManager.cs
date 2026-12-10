@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core.Models;
+using ast_visual_studio_extension.CxWrapper.Models;
 using Newtonsoft.Json;
 
 namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore
@@ -270,7 +271,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore
                 {
                     var entry = kv.Value;
                     if (entry?.Type != ScannerType.ASCA || entry.Files == null) continue;
-                    if (!ast_visual_studio_extension.CxWrapper.Models.SeverityThresholdOptions.MeetsThreshold(entry.Severity, severityThreshold)) continue;
+                    if (!SeverityThresholdOptions.MeetsThreshold(entry.Severity, severityThreshold)) continue;
                     foreach (var fileRef in entry.Files)
                     {
                         if (!fileRef.Active) continue;

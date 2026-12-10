@@ -57,12 +57,6 @@ namespace ast_visual_studio_extension.CxExtension.Utils
                 var preferences = (CxPreferencesModule)package.GetDialogPage(typeof(CxPreferencesModule));
                 CxConfig configuration = preferences.GetCxConfig();
 
-                // Realtime scanners honour the Severity Threshold the user confirmed with OK on the Assist settings page.
-                // GetDialogPage loads the page (which sets CurrentSeverityThreshold); the dropdown's own property is not
-                // used because it changes before OK and would let a scan run with a level the user may still cancel.
-                package.GetDialogPage(typeof(CxOneAssistSettingsModule));
-                configuration.SeverityThreshold = CxOneAssistSettingsModule.CurrentSeverityThreshold;
-
                 return new CxCLI.CxWrapper(configuration, type);
             }
             catch

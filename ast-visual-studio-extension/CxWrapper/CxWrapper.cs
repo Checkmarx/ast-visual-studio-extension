@@ -123,11 +123,11 @@ namespace ast_visual_studio_extension.CxCLI
 
         /// <summary>
         /// Adds '--severity-threshold' (lowest severity to return, higher ones included) to a scan command.
-        /// An explicit value wins over the configured one; nothing is added for null/empty/unrecognised values.
+        /// The caller passes the level its scan runs with; nothing is added for null/empty/unrecognised values.
         /// </summary>
         private void AddSeverityThreshold(List<string> arguments, string severityThreshold)
         {
-            string cliValue = SeverityThresholdOptions.ToCliValue(string.IsNullOrWhiteSpace(severityThreshold) ? cxConfig.SeverityThreshold : severityThreshold);
+            string cliValue = SeverityThresholdOptions.ToCliValue(severityThreshold);
             if (cliValue == null)
                 return;
 

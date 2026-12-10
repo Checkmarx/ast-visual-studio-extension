@@ -65,6 +65,7 @@ namespace ast_visual_studio_extension.CxWrapper.Models
                 case "high": return 3;
                 case "medium": return 2;
                 case "low": return 1;
+                // Not selectable as a threshold; present so Info findings are classified below every level.
                 case "info":
                 case "informational": return 0;
                 default: return -1;

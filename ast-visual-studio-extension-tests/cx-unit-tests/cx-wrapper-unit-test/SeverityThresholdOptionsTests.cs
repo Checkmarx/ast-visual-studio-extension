@@ -109,11 +109,5 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
             Assert.Equal("High", SeverityThresholdOptions.DEFAULT_LEVEL);
             Assert.Contains(SeverityThresholdOptions.DEFAULT_LEVEL, SeverityThresholdOptions.Options);
         }
-
-        [Fact]
-        public void CxConfig_SeverityThreshold_DefaultsToNull()
-        {
-            Assert.Null(new CxConfig().SeverityThreshold);
-        }
     }
 }

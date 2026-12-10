@@ -5,6 +5,7 @@ using System.Linq;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core.Models;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime;
+using ast_visual_studio_extension.CxWrapper.Models;
 using Microsoft.VisualStudio.Imaging;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
@@ -425,7 +426,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Ignore
             {
                 var entry = kv.Value;
                 if (entry?.Type != scanner) continue;
-                if (!ast_visual_studio_extension.CxWrapper.Models.SeverityThresholdOptions.MeetsThreshold(entry.Severity, severityThreshold)) continue;
+                if (!SeverityThresholdOptions.MeetsThreshold(entry.Severity, severityThreshold)) continue;
 
                 if (scanKeyToLine.TryGetValue(kv.Key, out int newLine))
                 {

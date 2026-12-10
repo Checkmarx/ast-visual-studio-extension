@@ -87,6 +87,9 @@ namespace ast_visual_studio_extension.CxExtension
 
                 ConfigureLog4net();
 
+                // Load the Assist settings page so the Severity Threshold is known before any UI reads it.
+                GetDialogPage(typeof(CxOneAssistSettingsModule));
+
                 // Command to create Checkmarx extension main window
                 await CxWindowCommand.InitializeAsync(this);
 
@@ -267,10 +270,10 @@ namespace ast_visual_studio_extension.CxExtension
                 // Clear findings from disabled scanners only (user toggled scanner off)
                 CxAssistDisplayCoordinator.ClearFindingsFromDisabledScanners();
 
-                // A new threshold changes which findings exist, so drop the old ones (Error List, Findings window, markers)
-                // before the rescan repopulates them; otherwise stale results stay until each file is rescanned.
+                // Findings below a raised threshold go away immediately. Findings for closed files are kept: they are
+                // not rescanned, so clearing them would lose results until each file is reopened.
                 if (rescanAllOpenDocuments)
-                    CxAssistDisplayCoordinator.ClearAllFindings();
+                    CxAssistDisplayCoordinator.RemoveFindingsBelowThreshold(CxOneAssistSettingsModule.CurrentSeverityThreshold);
 
                 await RealtimeScannerHost.ResyncFromPersistedSettingsAsync(this, typeof(CxWindowPackage), rescanAllOpenDocuments);
             });

@@ -13,10 +13,10 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         private const string SOURCE = "C:\\temp\\file.txt";
         private const string FLAG = "--severity-threshold";
 
-        private static CxWrapper NewWrapper(string configuredThreshold = null)
+        private static CxWrapper NewWrapper()
         {
             // The API key only has to be non-empty; nothing is sent anywhere.
-            var config = new CxConfig { ApiKey = "test-key", SeverityThreshold = configuredThreshold };
+            var config = new CxConfig { ApiKey = "test-key" };
             return new CxWrapper(config, typeof(CxWrapperSeverityThresholdArgumentsTests));
         }
 
@@ -39,26 +39,6 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
 
             Assert.Equal(new[] { "scan", command, "-s", SOURCE }, args.GetRange(0, 4));
             AssertThreshold(args, "high");
-        }
-
-        [Theory]
-        [InlineData("oss-realtime")]
-        [InlineData("secrets-realtime")]
-        [InlineData("iac-realtime")]
-        [InlineData("containers-realtime")]
-        public void RealtimeScan_ConfiguredThreshold_IsUsedWhenNoExplicitValue(string command)
-        {
-            var args = NewWrapper("Critical").BuildRealtimeScanArguments(command, SOURCE, null, null, null);
-
-            AssertThreshold(args, "critical");
-        }
-
-        [Fact]
-        public void RealtimeScan_ExplicitThreshold_WinsOverConfigured()
-        {
-            var args = NewWrapper("Critical").BuildRealtimeScanArguments("oss-realtime", SOURCE, null, null, "Low");
-
-            AssertThreshold(args, "low");
         }
 
         [Theory]
@@ -98,9 +78,9 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         }
 
         [Fact]
-        public void Asca_ConfiguredThreshold_IsUsedWhenNoExplicitValue()
+        public void Asca_LatestVersionFileScan_AddsThreshold()
         {
-            var args = NewWrapper("High").BuildAscaArguments(SOURCE, true, null);
+            var args = NewWrapper().BuildAscaArguments(SOURCE, true, "High");
 
             Assert.Contains("--asca-latest-version", args);
             AssertThreshold(args, "high");
@@ -109,7 +89,7 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         [Fact]
         public void Asca_NoFileSource_UpdateOnlyCommand_HasNoThreshold()
         {
-            var args = NewWrapper("High").BuildAscaArguments(null, true, "High");
+            var args = NewWrapper().BuildAscaArguments(null, true, "High");
 
             Assert.Contains("--asca-latest-version", args);
             Assert.DoesNotContain(FLAG, args);

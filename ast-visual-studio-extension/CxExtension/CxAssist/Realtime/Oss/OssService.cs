@@ -156,10 +156,13 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Oss
                     return 0;
                 }
 
+                // Capture once: the CLI call and the result mapping must use the same level even if settings change mid-scan.
+                string severityThreshold = CxOneAssistSettingsModule.CurrentSeverityThreshold;
+
                 // Copy companion lock file (package-lock.json / yarn.lock) alongside temp file
                 CopyCompanionLockFile(sourceFilePath, Path.GetDirectoryName(tempFilePath));
 
-                var results = await GetWrapper().OssRealtimeScanAsync(tempFilePath);
+                var results = await GetWrapper().OssRealtimeScanAsync(tempFilePath, severityThreshold: severityThreshold);
 
                 if (results?.Packages == null || results.Packages.Count == 0)
                 {
@@ -170,8 +173,8 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Oss
                 int packageCount = results.Packages.Count;
                 OutputPaneWriter.WriteLine($"{ScannerName} scanner: {packageCount} vulnerable package(s) found — {Path.GetFileName(sourceFilePath)}");
 
-                var mappedResults = VulnerabilityMapper.FromOss(results.Packages, sourceFilePath, CxOneAssistSettingsModule.CurrentSeverityThreshold);
-                CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults);
+                var mappedResults = VulnerabilityMapper.FromOss(results.Packages, sourceFilePath, severityThreshold);
+                CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults, severityThreshold);
                 return mappedResults.Count;
             }
             catch (Exception ex)

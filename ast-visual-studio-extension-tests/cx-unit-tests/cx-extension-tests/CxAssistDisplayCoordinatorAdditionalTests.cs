@@ -419,5 +419,52 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_extension_tests
             Assert.Null(CxAssistDisplayCoordinator.FindVulnerabilityById("old"));
             Assert.NotNull(CxAssistDisplayCoordinator.FindVulnerabilityById("new"));
         }
+
+        [Fact]
+        public void RemoveFindingsBelowThreshold_KeepsFindingsAtOrAboveThreshold_InAllFiles()
+        {
+            CxAssistDisplayCoordinator.ClearAllFindings();
+            CxAssistDisplayCoordinator.SetFindingsByFile(new Dictionary<string, List<Vulnerability>>
+            {
+                { @"C:\open.cs", new List<Vulnerability>
+                    {
+                        MakeVuln("crit", @"C:\open.cs", severity: SeverityLevel.Critical),
+                        MakeVuln("low", @"C:\open.cs", severity: SeverityLevel.Low)
+                    } },
+                { @"C:\closed.cs", new List<Vulnerability>
+                    {
+                        MakeVuln("med", @"C:\closed.cs", severity: SeverityLevel.Medium),
+                        MakeVuln("high", @"C:\closed.cs", severity: SeverityLevel.High)
+                    } }
+            });
+
+            CxAssistDisplayCoordinator.RemoveFindingsBelowThreshold("High");
+
+            Assert.NotNull(CxAssistDisplayCoordinator.FindVulnerabilityById("crit"));
+            Assert.NotNull(CxAssistDisplayCoordinator.FindVulnerabilityById("high"));
+            Assert.Null(CxAssistDisplayCoordinator.FindVulnerabilityById("low"));
+            Assert.Null(CxAssistDisplayCoordinator.FindVulnerabilityById("med"));
+        }
+
+        [Fact]
+        public void RemoveFindingsBelowThreshold_MaliciousAndNoThreshold_AreNeverRemoved()
+        {
+            CxAssistDisplayCoordinator.ClearAllFindings();
+            CxAssistDisplayCoordinator.SetFindingsByFile(new Dictionary<string, List<Vulnerability>>
+            {
+                { @"C:\file.cs", new List<Vulnerability>
+                    {
+                        MakeVuln("mal", @"C:\file.cs", severity: SeverityLevel.Malicious),
+                        MakeVuln("low", @"C:\file.cs", severity: SeverityLevel.Low)
+                    } }
+            });
+
+            CxAssistDisplayCoordinator.RemoveFindingsBelowThreshold("Critical");
+            Assert.NotNull(CxAssistDisplayCoordinator.FindVulnerabilityById("mal"));
+            Assert.Null(CxAssistDisplayCoordinator.FindVulnerabilityById("low"));
+
+            CxAssistDisplayCoordinator.RemoveFindingsBelowThreshold(null);
+            Assert.NotNull(CxAssistDisplayCoordinator.FindVulnerabilityById("mal"));
+        }
     }
 }

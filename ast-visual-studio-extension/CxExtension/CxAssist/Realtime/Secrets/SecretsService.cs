@@ -1,4 +1,5 @@
 using ast_visual_studio_extension.CxExtension.CxAssist.Core;
+using ast_visual_studio_extension.CxPreferences;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core.Models;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Base;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Utils;
@@ -65,6 +66,9 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Secrets
         {
             try
             {
+                // Capture once: the CLI call and the result mapping must use the same level even if settings change mid-scan.
+                string severityThreshold = CxOneAssistSettingsModule.CurrentSeverityThreshold;
+
                 // Validate file is not empty (prevent scanning blank files)
                 var fileContent = System.IO.File.ReadAllText(tempFilePath);
                 if (string.IsNullOrWhiteSpace(fileContent))
@@ -72,7 +76,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Secrets
                     return 0;
                 }
 
-                var results = await GetWrapper().SecretsRealtimeScanAsync(tempFilePath);
+                var results = await GetWrapper().SecretsRealtimeScanAsync(tempFilePath, severityThreshold: severityThreshold);
 
                 if (results?.Secrets == null || results.Secrets.Count == 0)
                 {
@@ -84,7 +88,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Secrets
                 OutputPaneWriter.WriteLine($"{ScannerName} scanner: {secretCount} secret(s) found — {Path.GetFileName(sourceFilePath)}");
 
                 var mappedResults = VulnerabilityMapper.FromSecrets(results.Secrets, sourceFilePath);
-                CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults);
+                CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults, severityThreshold);
                 return mappedResults.Count;
             }
             catch (Exception ex)
