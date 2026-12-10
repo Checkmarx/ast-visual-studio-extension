@@ -144,6 +144,20 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_extension_tests
         }
 
         [Theory]
+        [InlineData("requests@2.32.3", "requests", "2.32.3", "requests@2.32.3")]
+        [InlineData("node-ipc (Malicious)@10.1.1", "node-ipc", "10.1.1", "node-ipc@10.1.1")]
+        [InlineData("requests", "requests", "2.32.3", "requests@2.32.3")]
+        [InlineData("@scope/pkg@1.2.3", "@scope/pkg", "1.2.3", "@scope/pkg@1.2.3")]
+        [InlineData(null, "requests", "2.32.3", "requests@2.32.3")]
+        [InlineData("", null, "2.32.3", "@2.32.3")]
+        [InlineData("requests", "requests", "", "requests")]
+        public void FormatOssPackageDisplayName_VariousInputs_ReturnsExpected(
+            string title, string packageName, string packageVersion, string expected)
+        {
+            Assert.Equal(expected, CxAssistConstants.FormatOssPackageDisplayName(title, packageName, packageVersion));
+        }
+
+        [Theory]
         [InlineData(null)]
         [InlineData("")]
         public void StripCveFromDisplayName_NullOrEmpty_ReturnsAsIs(string input)

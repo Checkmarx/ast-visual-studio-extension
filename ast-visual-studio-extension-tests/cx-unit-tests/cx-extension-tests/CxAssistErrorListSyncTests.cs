@@ -53,6 +53,22 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_extension_tests
             Assert.Equal("High-risk package: lodash@4.17.21", expected);
         }
 
+        [Theory]
+        [InlineData("requests@2.32.3", "requests", "2.32.3", "Medium-risk package: requests@2.32.3")]
+        [InlineData("urllib3@1.24.1", "urllib3", "1.24.1", "Medium-risk package: urllib3@1.24.1")]
+        [InlineData("requests@2.32.3 (CVE-2026-1234)", "requests", "2.32.3", "Medium-risk package: requests@2.32.3")]
+        [InlineData("@scope/pkg", "@scope/pkg", "1.2.3", "Medium-risk package: @scope/pkg@1.2.3")]
+        [InlineData(null, "requests", "2.32.3", "Medium-risk package: requests@2.32.3")]
+        [InlineData("requests@2.32.3", "requests", null, "Medium-risk package: requests@2.32.3")]
+        public void GetPrimaryDisplayText_Oss_DisplaysVersionOnce(
+            string title, string packageName, string packageVersion, string expected)
+        {
+            string actual = CxAssistErrorListSync.GetPrimaryDisplayText(
+                SeverityLevel.Medium, ScannerType.OSS, title, packageName, packageVersion);
+
+            Assert.Equal(expected, actual);
+        }
+
         [Fact]
         public void DisplayText_SecretsFormat_SeverityRiskSecret()
         {
