@@ -140,6 +140,10 @@ namespace ast_visual_studio_extension.CxPreferences
 
             if (!isAuthenticated)
             {
+                // OAuth / API Key is a connection preference, so it can be chosen before logging in.
+                rbMcpAuthApiKey.Enabled = true;
+                rbMcpAuthOAuth.Enabled = true;
+
                 // Only update UI controls, never touch module/registry here.
                 // Module state is managed by explicit logout or fresh login flows.
                 ascaCheckBox.Checked = false;
@@ -205,11 +209,12 @@ namespace ast_visual_studio_extension.CxPreferences
             if (module == null)
                 return;
 
+            // MCP connection settings are independent of login and of the realtime-scanner enablement below,
+            // so the auth mode chosen before login is kept.
+            ApplyMcpConnectionUiToModule(module);
+
             if (!CxPreferencesUI.IsAuthenticated())
                 return;
-
-            // MCP connection settings are independent of the realtime-scanner enablement below.
-            ApplyMcpConnectionUiToModule(module);
 
             // Only allow scanner changes when MCP is enabled
             if (!module.McpEnabled)
@@ -236,8 +241,7 @@ namespace ast_visual_studio_extension.CxPreferences
             cmbSeverityThreshold.Enabled = enabled;
             lnkInstallMcp.Enabled = enabled;
             lnkEditMcp.Enabled = enabled;
-            rbMcpAuthApiKey.Enabled = enabled;
-            rbMcpAuthOAuth.Enabled = enabled;
+            // The MCP auth mode radios are not set here: they stay usable before login (see ApplyAuthenticationState).
         }
 
         /// <summary>
