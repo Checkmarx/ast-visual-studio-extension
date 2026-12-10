@@ -215,7 +215,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         /// Builds the same primary description text as the Findings tab (VulnerabilityNode.PrimaryDisplayText)
         /// so the Error List description column matches the Findings tree.
         /// </summary>
-        private static string GetPrimaryDisplayText(SeverityLevel severity, ScannerType scanner, string titleOrDescription, string packageName, string packageVersion)
+        internal static string GetPrimaryDisplayText(SeverityLevel severity, ScannerType scanner, string titleOrDescription, string packageName, string packageVersion)
         {
             string title = titleOrDescription ?? "";
             if (title.Contains(" detected on this line") || title.Contains(" violations detected on this line"))
@@ -224,10 +224,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             switch (scanner)
             {
                 case ScannerType.OSS:
-                    string name = !string.IsNullOrEmpty(title) ? title : (packageName ?? "");
-                    name = CxAssistConstants.StripCveFromDisplayName(name);
-                    string version = !string.IsNullOrEmpty(packageVersion) ? "@" + packageVersion : "";
-                    return $"{severityStr}-risk package: {name}{version}";
+                    return $"{severityStr}-risk package: {CxAssistConstants.FormatOssPackageDisplayName(title, packageName, packageVersion)}";
                 case ScannerType.Secrets:
                     return $"{severityStr}-risk secret: {title}";
                 case ScannerType.Containers:

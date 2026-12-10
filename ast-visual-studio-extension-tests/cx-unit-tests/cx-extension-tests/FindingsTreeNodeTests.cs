@@ -35,6 +35,35 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_extension_tests
             Assert.Equal("High-risk package: lodash@4.17.19", node.PrimaryDisplayText);
         }
 
+        [Theory]
+        [InlineData("requests@2.32.3", "requests", "2.32.3", "requests@2.32.3")]
+        [InlineData("pytest@8.3.2", "pytest", "8.3.2", "pytest@8.3.2")]
+        [InlineData("urllib3@1.24.1", "urllib3", "1.24.1", "urllib3@1.24.1")]
+        [InlineData("requests@2.32.3 (CVE-2026-1234)", "requests", "2.32.3", "requests@2.32.3")]
+        [InlineData("node-ipc (Malicious)@10.1.1", "node-ipc", "10.1.1", "node-ipc@10.1.1")]
+        [InlineData("@scope/pkg@1.2.3", "@scope/pkg", "1.2.3", "@scope/pkg@1.2.3")]
+        [InlineData("@scope/pkg", "@scope/pkg", "1.2.3", "@scope/pkg@1.2.3")]
+        [InlineData(null, "requests@2.32.3", "2.32.3", "requests@2.32.3")]
+        [InlineData("requests@2.32.3", "requests", null, "requests@2.32.3")]
+        [InlineData("requests@2.32.3", "requests", "", "requests@2.32.3")]
+        public void PrimaryDisplayText_OssScanner_DisplaysVersionOnce(
+            string description, string packageName, string packageVersion, string expectedPackage)
+        {
+            var node = new VulnerabilityNode
+            {
+                Scanner = ScannerType.OSS,
+                Severity = "Medium",
+                Description = description,
+                PackageName = packageName,
+                PackageVersion = packageVersion,
+                Line = 2,
+                Column = 0
+            };
+
+            Assert.Equal($"Medium-risk package: {expectedPackage}", node.PrimaryDisplayText);
+            Assert.Equal($"Medium-risk package: {expectedPackage} Checkmarx One Assist [Ln 2, Col 0]", node.DisplayText);
+        }
+
         [Fact]
         public void PrimaryDisplayText_OssScanner_NullVersion_NoAtSign()
         {
