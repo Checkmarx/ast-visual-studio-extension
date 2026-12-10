@@ -82,6 +82,7 @@ namespace ast_visual_studio_extension.CxCLI
         /** REALTIME SCANNER FLAGS **/
         public static string FLAG_IGNORED_FILE_PATH => "--ignored-file-path";
         public static string FLAG_ENGINE => "--engine";
+        public static string FLAG_SEVERITY_THRESHOLD => "--severity-threshold";
 
         /** CONTAINER ENGINE NAMES **/
         public static string DOCKER => "docker";
