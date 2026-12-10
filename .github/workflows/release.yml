@@ -164,9 +164,6 @@ jobs:
         uses: step-security/action-gh-release@277bfa82abcfdb73e5bbb19e213fd76532ee2be5 # v3.0.0
         with:
           tag_name: ${{ inputs.tag }}
-          # Immutable releases reject asset uploads after publish, so create a draft with the VSIX attached
-          # and publish it manually from the Releases page.
-          draft: true
           prerelease: ${{ inputs.dev }}
           generate_release_notes: true
           files: '**/Release/ast-visual-studio-extension.vsix'
