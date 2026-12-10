@@ -198,6 +198,18 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
         }
 
         [Fact]
+        public void CreateUniqueScanKey_SameContent_ReturnsDifferentKeysSharingTheContentHash()
+        {
+            var key1 = TempFileManager.CreateUniqueScanKey("same content");
+            var key2 = TempFileManager.CreateUniqueScanKey("same content");
+            var hash = TempFileManager.GetContentHash("same content");
+
+            Assert.NotEqual(key1, key2);
+            Assert.StartsWith(hash + "-", key1);
+            Assert.StartsWith(hash + "-", key2);
+        }
+
+        [Fact]
         public void GetContentHash_WithSameContent_ReturnsSameHash()
         {
             var content = "same content";

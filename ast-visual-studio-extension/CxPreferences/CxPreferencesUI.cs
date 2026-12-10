@@ -262,6 +262,11 @@ namespace ast_visual_studio_extension.CxPreferences
                 if (cxPreferencesModule != null)
                     cxPreferencesModule.RestoreAuthenticatedSession = true;
 
+                if (showErrorOnFailure)
+                    LoginTelemetry.OnLoginSucceeded(GetCxConfig());
+                else
+                    LoginTelemetry.OnSilentAuthenticationSucceeded(GetCxConfig());
+
                 // Success message shown inside CompleteAuthenticationSetupAsync after license check
                 _ = CompleteAuthenticationSetupAsync(GetCxConfig(), showWelcomeDialog: showErrorOnFailure);
 
@@ -270,6 +275,7 @@ namespace ast_visual_studio_extension.CxPreferences
             }
             catch (CxException ex) when (showErrorOnFailure)
             {
+                LoginTelemetry.OnLoginFailed(GetCxConfig(), ex);
                 SetAuthState(false);
                 _isFreshLoginInProgress = false;
                 _welcomeDialogVisible = false;
@@ -281,6 +287,7 @@ namespace ast_visual_studio_extension.CxPreferences
             }
             catch (Exception ex) when (showErrorOnFailure)
             {
+                LoginTelemetry.OnLoginFailed(GetCxConfig(), ex);
                 SetAuthState(false);
                 _isFreshLoginInProgress = false;
                 _welcomeDialogVisible = false;
@@ -384,13 +391,22 @@ namespace ast_visual_studio_extension.CxPreferences
                 }
 
                 var config = preferencesModule.GetCxConfig();
-                await Task.Run(() =>
+                try
                 {
-                    var cxWrapper = new CxCLI.CxWrapper(config, typeof(CxPreferencesUI));
-                    cxWrapper.AuthValidate();
-                });
+                    await Task.Run(() =>
+                    {
+                        var cxWrapper = new CxCLI.CxWrapper(config, typeof(CxPreferencesUI));
+                        cxWrapper.AuthValidate();
+                    });
+                }
+                catch (Exception ex)
+                {
+                    LoginTelemetry.OnLoginFailed(config, ex);
+                    throw;
+                }
 
                 SetAuthState(true);
+                LoginTelemetry.OnSilentAuthenticationSucceeded(config);
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
 

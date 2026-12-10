@@ -82,16 +82,16 @@ namespace ast_visual_studio_extension.CxCLI
         /// <summary>
         /// Runs cx.exe and returns captured stdout (fallback: stderr) with process exit code, without throwing on non-zero exit.
         /// </summary>
-        private string ExecuteCliCommand(List<string> arguments, Func<string, string> resultHandler, out int exitCode)
+        private string ExecuteCliCommand(List<string> arguments, Func<string, string> resultHandler, out int exitCode, int timeoutMs = System.Threading.Timeout.Infinite, string agent = null)
         {
             try
             {
                 arguments.Add(CxConstants.FLAG_AGENT);
-                arguments.Add(CxConstants.EXTENSION_AGENT);
+                arguments.Add(agent ?? CxConstants.EXTENSION_AGENT);
 
                 string commandLine = $"cx.exe {string.Join(" ", arguments)}";
                 logger.Info($"Executing CLI command: {commandLine}");
-                return Execution.ExecuteCommand(WithConfigArguments(arguments), resultHandler, out exitCode);
+                return Execution.ExecuteCommand(WithConfigArguments(arguments), resultHandler, out exitCode, timeoutMs);
             }
             catch (Exception ex)
             {
@@ -1132,117 +1132,96 @@ namespace ast_visual_studio_extension.CxCLI
         }
 
         /// <summary>
-        /// Logs user interaction telemetry (e.g., clicks on "Fix with AI", "View Details").
-        /// This is a convenience wrapper for user event logging.
+        /// Sends one analytics event through <c>cx telemetry ai</c>.
         /// </summary>
-        /// <param name="eventType">Event type (e.g., "click")</param>
-        /// <param name="subType">Event subtype (e.g., "fixWithAIChat", "viewDetails")</param>
-        /// <param name="engine">Engine type (e.g., "Oss", "Secrets", "IaC", "Asca", "Containers")</param>
-        /// <param name="problemSeverity">Severity level (e.g., "High", "Critical", "Medium", "Low")</param>
-        public void LogUserEventTelemetry(string eventType, string subType, string engine, string problemSeverity)
+        /// <param name="telemetryEvent">Event to send.</param>
+        /// <returns>True when the CLI accepted the event; false when it was skipped or rejected.</returns>
+        public bool SendTelemetryEvent(TelemetryEvent telemetryEvent)
         {
-            TelemetryAIEvent(
-                aiProvider: "Copilot",
-                eventType: eventType,
-                subType: subType,
-                engine: engine,
-                problemSeverity: problemSeverity,
-                scanType: string.Empty,
-                status: string.Empty,
-                totalCount: 0
-            );
+            if (telemetryEvent == null) return false;
+
+            LogInfoNeutralized(string.Format(CxConstants.LOG_RUNNING_TELEMETRY_AI_CMD,
+                telemetryEvent.AiProvider, telemetryEvent.Type, telemetryEvent.SubType));
+
+            ExecuteCliCommand(BuildTelemetryArguments(telemetryEvent), line => line, out int exitCode, CxConstants.TELEMETRY_TIMEOUT_MS, CxConstants.TELEMETRY_AGENT);
+            if (exitCode == Execution.TIMEOUT_EXIT_CODE)
+            {
+                LogWarnNeutralized("Telemetry: CLI did not answer in time; the event was dropped.");
+                return false;
+            }
+            if (exitCode == 0) return true;
+
+            LogWarnNeutralized($"Telemetry: CLI rejected the event with exit code {exitCode}.");
+            return false;
         }
 
         /// <summary>
-        /// Logs scan detection telemetry (issue counts by severity).
-        /// This is a convenience wrapper for detection result logging.
+        /// Builds the <c>telemetry ai</c> arguments. Required fields are always sent; optional fields only when set.
         /// </summary>
-        /// <param name="scanType">Type of scan (e.g., "Oss", "Secrets", "IaC", "Asca", "Containers")</param>
-        /// <param name="status">Severity level (e.g., "Critical", "High", "Medium", "Low")</param>
-        /// <param name="totalCount">Number of issues detected for the given severity</param>
-        public void LogDetectionTelemetry(string scanType, string status, int totalCount)
+        internal static List<string> BuildTelemetryArguments(TelemetryEvent e)
         {
-            if (totalCount <= 0)
+            var arguments = new List<string>
             {
-                LogDebugNeutralized($"Telemetry: No issues to log for scan type: {scanType}, status: {status}");
-                return;
+                CxConstants.CLI_TELEMETRY_CMD,
+                CxConstants.CLI_TELEMETRY_AI_CMD,
+                CxConstants.FLAG_AI_PROVIDER, RequiredValue(e.AiProvider),
+                CxConstants.FLAG_TYPE, RequiredValue(e.Type),
+                CxConstants.FLAG_SUB_TYPE, RequiredValue(e.SubType),
+                CxConstants.FLAG_ENGINE, RequiredValue(e.Engine),
+                CxConstants.FLAG_PROBLEM_SEVERITY, RequiredValue(e.ProblemSeverity),
+                CxConstants.FLAG_SCAN_TYPE, RequiredValue(e.ScanType),
+                CxConstants.FLAG_STATUS, RequiredValue(e.Status),
+                CxConstants.FLAG_TOTAL_COUNT, e.TotalCount.ToString()
+            };
+
+            AddIfSet(arguments, CxConstants.FLAG_STATUS_RESULT, e.StatusResult);
+            AddIfSet(arguments, CxConstants.FLAG_AGENT_VERSION, e.AgentVersion);
+            AddIfSet(arguments, CxConstants.FLAG_CX_PLUGIN_VERSION, e.CxPluginVersion);
+            AddIfSet(arguments, CxConstants.FLAG_PLUGIN_TYPE, e.PluginType);
+            AddIfSet(arguments, CxConstants.FLAG_REPO_URL, e.RepoUrl);
+            AddIfSet(arguments, CxConstants.FLAG_API_VERSION, e.ApiVersion);
+            AddIfSet(arguments, CxConstants.FLAG_EVENT_ATTRIBUTES, FormatEventAttributes(e.EventAttributes));
+
+            return arguments;
+        }
+
+        /// <summary>
+        /// Formats attributes as <c>key=value;key=value</c>. The CLI splits on ';' and '=', so those
+        /// characters are replaced inside keys and values, and empty pairs are dropped.
+        /// </summary>
+        internal static string FormatEventAttributes(IDictionary<string, string> attributes)
+        {
+            if (attributes == null || attributes.Count == 0) return string.Empty;
+
+            var pairs = new List<string>();
+            foreach (var attribute in attributes)
+            {
+                string key = SanitizeAttributePart(attribute.Key).Replace("=", "_");
+                string value = SanitizeAttributePart(attribute.Value);
+                if (key.Length == 0 || value.Length == 0) continue;
+                pairs.Add($"{key}={value}");
             }
 
-            TelemetryAIEvent(
-                aiProvider: string.Empty,
-                eventType: string.Empty,
-                subType: string.Empty,
-                engine: string.Empty,
-                problemSeverity: string.Empty,
-                scanType: scanType,
-                status: status,
-                totalCount: totalCount
-            );
+            return string.Join(";", pairs);
         }
 
-        /// <summary>
-        /// Fire-and-forget version for non-blocking telemetry logging.
-        /// Exceptions are caught and logged as warnings.
-        /// </summary>
-        public void TelemetryAIEventFireAndForget(
-            string aiProvider,
-            string eventType,
-            string subType, 
-            string engine,
-            string problemSeverity,
-            string scanType,
-            string status,
-            int totalCount)
+        private static string SanitizeAttributePart(string part)
         {
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    TelemetryAIEvent(aiProvider, eventType, subType, engine, problemSeverity, scanType, status, totalCount);
-                }
-                catch (Exception ex)
-                {
-                    LogWarnNeutralized($"Telemetry: Failed to log telemetry event: {ex.Message}");
-                }
-            });
+            // Quotes would break the command line built by Execution.BuildArguments.
+            return (part ?? string.Empty).Replace(";", ",").Replace("\"", "'").Trim();
         }
 
-        /// <summary>
-        /// Fire-and-forget version for user event telemetry.
-        /// Exceptions are caught and logged as warnings.
-        /// </summary>
-        public void LogUserEventTelemetryFireAndForget(string eventType, string subType, string engine, string problemSeverity)
+        // An empty value must reach the CLI as an explicit "" argument; otherwise the next flag is consumed as its value.
+        private static string RequiredValue(string value)
         {
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    LogUserEventTelemetry(eventType, subType, engine, problemSeverity);
-                }
-                catch (Exception ex)
-                {
-                    LogWarnNeutralized($"Telemetry: Failed to log user event telemetry: {ex.Message}");
-                }
-            });
+            return string.IsNullOrEmpty(value) ? "\"\"" : value;
         }
 
-        /// <summary>
-        /// Fire-and-forget version for detection telemetry.
-        /// Exceptions are caught and logged as warnings.
-        /// </summary>
-        public void LogDetectionTelemetryFireAndForget(string scanType, string status, int totalCount)
+        private static void AddIfSet(List<string> arguments, string flag, string value)
         {
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    LogDetectionTelemetry(scanType, status, totalCount);
-                }
-                catch (Exception ex)
-                {
-                    LogWarnNeutralized($"Telemetry: Failed to log detection telemetry: {ex.Message}");
-                }
-            });
+            if (string.IsNullOrWhiteSpace(value)) return;
+            arguments.Add(flag);
+            arguments.Add(value);
         }
 
         /// <summary>

@@ -146,6 +146,7 @@
     <Compile Include="CxWrapper\Models\ScaPackageData.cs" />
     <Compile Include="CxWrapper\Models\State.cs" />
     <Compile Include="CxWrapper\Models\TenantSetting.cs" />
+    <Compile Include="CxWrapper\Models\TelemetryEvent.cs" />
     <Compile Include="CxWrapper\Models\CodeBashing.cs" />
     <Compile Include="CxWrapper\Models\Comments.cs" />
     <Compile Include="CxWrapper\Models\CxConfig.cs" />
@@ -220,6 +221,13 @@
     <Compile Include="CxExtension\CxAssist\Core\CopilotIntegration.cs" />
     <Compile Include="CxExtension\CxAssist\Core\CxAssistCopilotActions.cs" />
     <Compile Include="CxExtension\CxAssist\Core\TelemetryService.cs" />
+    <Compile Include="CxExtension\CxAssist\Core\TelemetryContext.cs" />
+    <Compile Include="CxExtension\CxAssist\Core\TelemetrySanitizer.cs" />
+    <Compile Include="CxExtension\CxAssist\Core\RepoUrlResolver.cs" />
+    <Compile Include="CxExtension\CxAssist\Core\InstallationTracker.cs" />
+    <Compile Include="CxExtension\CxAssist\Core\LoginTelemetry.cs" />
+    <Compile Include="CxExtension\CxAssist\Core\PendingLoginFailures.cs" />
+    <Compile Include="CxExtension\CxAssist\Core\ScanTelemetry.cs" />
     <Compile Include="CxExtension\CxAssist\Core\Prompts\CxOneAssistFixPrompts.cs" />
     <Compile Include="CxExtension\CxAssist\Core\Prompts\ViewDetailsPrompts.cs" />
     <Compile Include="CxExtension\CxAssist\Core\Models\SeverityLevel.cs" />

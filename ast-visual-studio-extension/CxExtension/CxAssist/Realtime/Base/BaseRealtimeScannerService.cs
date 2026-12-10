@@ -1,3 +1,4 @@
+using ast_visual_studio_extension.CxExtension.CxAssist.Core;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Interfaces;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Utils;
 using ast_visual_studio_extension.CxExtension.Utils;
@@ -52,6 +53,13 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Base
         /// Last successful scan content fingerprint per normalized path (skip redundant rescans when unchanged).
         /// </summary>
         private readonly ConcurrentDictionary<string, string> _lastScannedContentFingerprint =
+            new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Content hash of the scan currently running per normalized path. A second trigger (startup sweep, document open,
+        /// file watcher) for identical content would only repeat the same work, so it is skipped.
+        /// </summary>
+        private readonly ConcurrentDictionary<string, string> _scansInFlight =
             new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         private static readonly string[] AiAgentFilePaths = { "Dummy.txt", "AIAssistantInput" };
@@ -531,6 +539,14 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Base
                 }
             }
 
+            var contentHash = Utils.TempFileManager.GetContentHash(content);
+            bool registeredInFlight = _scansInFlight.TryAdd(key, contentHash);
+            if (!registeredInFlight && _scansInFlight.TryGetValue(key, out var runningHash) && runningHash == contentHash)
+            {
+                Debug.WriteLine($"{ScannerName}: skip scan (same content already scanning) - {sourceFilePath}");
+                return 0;
+            }
+
             string tempFilePath = null;
             try
             {
@@ -554,11 +570,14 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Base
 
                 try
                 {
+                    var telemetryContext = new ScanTelemetryContext();
+                    _scanTelemetryContext.Value = telemetryContext;
+
                     var sw = System.Diagnostics.Stopwatch.StartNew();
                     var count = await ScanAndDisplayAsync(tempFilePath, sourceFilePath);
                     sw.Stop();
                     ScanMetricsLogger.LogRealtimeScanCompleted(ScannerName, sourceFilePath, sw.ElapsedMilliseconds, count);
-                    LogRealtimeDetectionTelemetry(count);
+                    ScanTelemetry.Emit(CoordinatorScannerType, telemetryContext, sourceFilePath);
 
                     var fpDone = Utils.TempFileManager.GetContentHash(content);
                     _lastScannedContentFingerprint[key] = fpDone;
@@ -573,6 +592,8 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Base
             }
             catch (Exception ex)
             {
+                ScanTelemetry.Emit(CoordinatorScannerType, new ScanTelemetryContext { Failure = ex }, sourceFilePath);
+
                 string detail = ex.Message;
                 if (ex.InnerException != null && string.IsNullOrWhiteSpace(ex.Message))
                     detail = ex.InnerException.Message;
@@ -584,6 +605,8 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Base
             }
             finally
             {
+                if (registeredInFlight)
+                    ((ICollection<KeyValuePair<string, string>>)_scansInFlight).Remove(new KeyValuePair<string, string>(key, contentHash));
                 CleanupTempArtifacts(tempFilePath);
             }
         }
@@ -595,6 +618,10 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Base
             try
             {
                 var tempDir = Path.GetDirectoryName(tempFilePath);
+                // Helm files sit one level deeper; the unique per-scan folder is the parent.
+                if (string.Equals(Path.GetFileName(tempDir), "helm", StringComparison.OrdinalIgnoreCase))
+                    tempDir = Path.GetDirectoryName(tempDir);
+
                 var isSubDir = !string.Equals(
                     tempDir?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
                     Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
@@ -655,17 +682,29 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Base
             }
         }
 
-        protected void LogRealtimeDetectionTelemetry(int issueCount)
+        // Scanners swallow their own errors, so they report what happened here and the base class sends
+        // one analytics event per scan. AsyncLocal keeps concurrent scans from mixing their results.
+        private static readonly AsyncLocal<ScanTelemetryContext> _scanTelemetryContext = new AsyncLocal<ScanTelemetryContext>();
+
+        /// <summary>Call with the findings of a finished scan (leave uncalled when nothing was found).</summary>
+        protected void ReportScanFindings(IReadOnlyList<Vulnerability> findings)
         {
-            if (issueCount <= 0) return;
-            try
-            {
-                GetWrapper()?.LogDetectionTelemetryFireAndForget($"Realtime{ScannerName}", "IssuesFound", issueCount);
-            }
-            catch
-            {
-                // Telemetry must never break scanning.
-            }
+            var context = _scanTelemetryContext.Value;
+            if (context != null) context.Findings = findings?.ToList();
+        }
+
+        /// <summary>Call from a scanner's catch block so the failure is sent as a scan event.</summary>
+        protected void ReportScanFailure(Exception failure)
+        {
+            var context = _scanTelemetryContext.Value;
+            if (context != null) context.Failure = failure;
+        }
+
+        /// <summary>Call when the scan did not really run (for example an empty file); no event is sent.</summary>
+        protected void ReportScanSkipped()
+        {
+            var context = _scanTelemetryContext.Value;
+            if (context != null) context.Skipped = true;
         }
 
         private static bool PathsEqual(string a, string b)

@@ -67,11 +67,13 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Asca
                 OutputPaneWriter.WriteLine($"{ScannerName} scanner: {issueCount} issue(s) found — {Path.GetFileName(sourceFilePath)}");
 
                 var mappedResults = VulnerabilityMapper.FromAsca(results.ScanDetails, sourceFilePath);
+                ReportScanFindings(mappedResults);
                 CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults);
                 return mappedResults.Count;
             }
             catch (Exception ex)
             {
+                ReportScanFailure(ex);
                 OutputPaneWriter.WriteError($"{ScannerName} scanner: failed to scan {Path.GetFileName(sourceFilePath)} - {ex.Message}");
                 _logger.Warn($"{ScannerName} scanner: scan error on {Path.GetFileName(sourceFilePath)}: {ex.Message}", ex);
                 if (!CxAssistDisplayCoordinator.HasFindingsForScanner(sourceFilePath, CoordinatorScannerType))

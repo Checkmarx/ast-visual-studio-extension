@@ -129,12 +129,12 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Oss
 
         /// <summary>
         /// OSS scanner uses a directory-based temp strategy with content hash.
-        /// Creates: %TEMP%/Cx-oss-realtime-scanner/{contentHash}/{originalFileName}
+        /// Creates: %TEMP%/Cx-oss-realtime-scanner/{contentHash}-{random}/{originalFileName}
         /// Also copies companion lock files into the same directory (e.g., package-lock.json, yarn.lock).
         /// </summary>
         protected override string CreateTempFilePath(string originalFileName, string content, string fullSourcePath = null)
         {
-            var hash = Utils.TempFileManager.GetContentHash(content);
+            var hash = Utils.TempFileManager.CreateUniqueScanKey(content);
             var tempDir = Utils.TempFileManager.CreateOssTempDir(hash);
             return Path.Combine(tempDir, originalFileName);
         }
@@ -152,6 +152,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Oss
                 if (new System.IO.FileInfo(tempFilePath).Length == 0)
                 {
                     OutputPaneWriter.WriteWarning($"{ScannerName} scanner: no content found in file - {Path.GetFileName(sourceFilePath)}");
+                    ReportScanSkipped();
                     return 0;
                 }
 
@@ -170,11 +171,13 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Oss
                 OutputPaneWriter.WriteLine($"{ScannerName} scanner: {packageCount} vulnerable package(s) found — {Path.GetFileName(sourceFilePath)}");
 
                 var mappedResults = VulnerabilityMapper.FromOss(results.Packages, sourceFilePath);
+                ReportScanFindings(mappedResults);
                 CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults);
                 return mappedResults.Count;
             }
             catch (Exception ex)
             {
+                ReportScanFailure(ex);
                 OutputPaneWriter.WriteError($"{ScannerName} scanner: failed to scan {Path.GetFileName(sourceFilePath)} - {ex.Message}");
                 _logger.Warn($"{ScannerName} scanner: scan error on {Path.GetFileName(sourceFilePath)}: {ex}", ex);
                 // Only clear display if there are no existing results for this file — preserves

@@ -50,12 +50,12 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Containers
 
         /// <summary>
         /// Containers scanner uses a directory-based temp strategy with content hash.
-        /// Creates: %TEMP%/Cx-container-realtime-scanner/{contentHash}/{originalFileName}
+        /// Creates: %TEMP%/Cx-container-realtime-scanner/{contentHash}-{random}/{originalFileName}
         /// Helm chart YAML uses a <c>helm</c> subdirectory under temp (aligned with JetBrains).
         /// </summary>
         protected override string CreateTempFilePath(string originalFileName, string content, string fullSourcePath = null)
         {
-            var hash = Utils.TempFileManager.GetContentHash(content);
+            var hash = Utils.TempFileManager.CreateUniqueScanKey(content);
             var isHelm = IsHelmChartPath(fullSourcePath);
             var tempDir = Utils.TempFileManager.CreateContainersTempDir(hash, isHelmFile: isHelm);
             return Path.Combine(tempDir, originalFileName);
@@ -85,12 +85,14 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Containers
                 {
                     OutputPaneWriter.WriteError($"{ScannerName} scanner: {_containersTool} is not available. Please ensure Docker or Podman is installed and running.");
                     _logger.Warn($"{ScannerName} scanner: {_containersTool} engine not found on system");
+                    ReportScanFailure(new InvalidOperationException($"{_containersTool} is not available"));
                     return 0;
                 }
 
                 if (new System.IO.FileInfo(tempFilePath).Length == 0)
                 {
                     OutputPaneWriter.WriteWarning($"{ScannerName} scanner: no content found in file - {Path.GetFileName(sourceFilePath)}");
+                    ReportScanSkipped();
                     return 0;
                 }
 
@@ -113,11 +115,13 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Containers
                 OutputPaneWriter.WriteLine($"{ScannerName} scanner: {imageCount} image(s) with vulnerabilities — {Path.GetFileName(sourceFilePath)}");
 
                 var mappedResults = VulnerabilityMapper.FromContainers(results.Images, sourceFilePath);
+                ReportScanFindings(mappedResults);
                 CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults);
                 return mappedResults.Count;
             }
             catch (Exception ex)
             {
+                ReportScanFailure(ex);
                 OutputPaneWriter.WriteError($"{ScannerName} scanner: failed to scan {Path.GetFileName(sourceFilePath)} - {ex.Message}");
                 _logger.Warn($"{ScannerName} scanner: scan error on {Path.GetFileName(sourceFilePath)}: {ex.Message}", ex);
                 if (!CxAssistDisplayCoordinator.HasFindingsForScanner(sourceFilePath, CoordinatorScannerType))
