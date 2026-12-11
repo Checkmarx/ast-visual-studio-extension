@@ -270,10 +270,10 @@ namespace ast_visual_studio_extension.CxExtension
                 // Clear findings from disabled scanners only (user toggled scanner off)
                 CxAssistDisplayCoordinator.ClearFindingsFromDisabledScanners();
 
-                // Findings below a raised threshold go away immediately. Findings for closed files are kept: they are
-                // not rescanned, so clearing them would lose results until each file is reopened.
+                // Any threshold change (raised or lowered) resets the UI to 0 findings, then the rescan below
+                // repopulates it with the findings that match the new threshold.
                 if (rescanAllOpenDocuments)
-                    CxAssistDisplayCoordinator.RemoveFindingsBelowThreshold(CxOneAssistSettingsModule.CurrentSeverityThreshold);
+                    CxAssistDisplayCoordinator.ClearAllFindings();
 
                 await RealtimeScannerHost.ResyncFromPersistedSettingsAsync(this, typeof(CxWindowPackage), rescanAllOpenDocuments);
             });
