@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace ast_visual_studio_extension.CxPreferences.Configuration
@@ -17,6 +18,33 @@ namespace ast_visual_studio_extension.CxPreferences.Configuration
         // Interactive browser sign-in (MFA included) cannot fit the 30 s CLI timeout; it is still bounded.
         internal static readonly TimeSpan SIGN_IN_TIMEOUT = TimeSpan.FromMinutes(3);
         private const int POLL_INTERVAL_MS = 1000;
+        // How long the client gets to report that it opened the browser before the extension opens the URL itself.
+        private static readonly TimeSpan BROWSER_OPEN_GRACE = TimeSpan.FromSeconds(3);
+        private const string BROWSER_OPENED_MARKER = "Browser opened automatically";
+        private const string BROWSER_FAILED_MARKER = "Could not open a browser";
+        private static readonly Regex AuthorizationUrlPattern = new Regex(@"https?://\S+", RegexOptions.Compiled);
+
+        /// <summary>
+        /// Reads the authorization URL mcp-remote prints ("Please authorize this client by visiting: &lt;url&gt;").
+        /// Only http(s) URLs are accepted because the result is handed to the shell.
+        /// </summary>
+        internal static bool TryExtractAuthorizationUrl(string line, out string url)
+        {
+            url = null;
+            if (string.IsNullOrWhiteSpace(line))
+                return false;
+
+            Match match = AuthorizationUrlPattern.Match(line);
+            if (!match.Success || !match.Value.Contains("auth"))
+                return false;
+
+            if (!Uri.TryCreate(match.Value, UriKind.Absolute, out Uri uri)
+                || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+                return false;
+
+            url = uri.AbsoluteUri;
+            return true;
+        }
 
         internal static bool TryBuildArguments(string mcpUrl, out string arguments)
         {
@@ -71,9 +99,11 @@ namespace ast_visual_studio_extension.CxPreferences.Configuration
                     if (process == null)
                         return Failure("Could not start the MCP sign-in.");
 
-                    // Drain both pipes so the child never blocks; the output (auth URLs, tool list) is not kept.
-                    process.OutputDataReceived += (_, __) => { };
-                    process.ErrorDataReceived += (_, __) => { };
+                    // Drain both pipes so the child never blocks. The client reports whether it managed to open the
+                    // browser; when it did not, the extension opens the authorization URL itself.
+                    var watcher = new BrowserWatcher();
+                    process.OutputDataReceived += (_, args) => watcher.OnLine(args.Data);
+                    process.ErrorDataReceived += (_, args) => watcher.OnLine(args.Data);
                     process.BeginOutputReadLine();
                     process.BeginErrorReadLine();
 
@@ -83,6 +113,7 @@ namespace ast_visual_studio_extension.CxPreferences.Configuration
                     while (DateTime.UtcNow < deadlineUtc)
                     {
                         bool exited = process.WaitForExit(POLL_INTERVAL_MS);
+                        watcher.OpenBrowserIfNeeded();
 
                         if (_sessionCache.HasValidSession(mcpUrl, startedUtc))
                         {
@@ -95,19 +126,87 @@ namespace ast_visual_studio_extension.CxPreferences.Configuration
                         {
                             return process.ExitCode == 0
                                 ? Success(mcpUrl, "Login successful. The Checkmarx MCP tools are ready in Copilot Chat.")
-                                : Failure("The MCP sign-in did not complete (exit code " + process.ExitCode + "). Click Install MCP to try again.");
+                                : Failure("The MCP sign-in did not complete (exit code " + process.ExitCode + ")." + watcher.Describe() + " Click Install MCP to try again.");
                         }
                     }
 
                     KillProcessTree(process.Id);
                     return Failure("The browser sign-in was not completed within "
-                        + SIGN_IN_TIMEOUT.TotalMinutes + " minutes. Click Install MCP to try again.");
+                        + SIGN_IN_TIMEOUT.TotalMinutes + " minutes." + watcher.Describe() + " Click Install MCP to try again.");
                 }
             }
             catch (Exception ex) when (ex is Win32Exception || ex is InvalidOperationException)
             {
                 Debug.WriteLine($"MCP sign-in could not start: {ex.Message}");
                 return Failure("Could not start the MCP sign-in: " + ex.Message);
+            }
+        }
+
+        private static bool TryOpenInBrowser(string url)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+                return true;
+            }
+            catch (Exception ex) when (ex is Win32Exception || ex is InvalidOperationException)
+            {
+                Debug.WriteLine($"Could not open the MCP sign-in URL: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>Tracks the client's output (written on pipe threads) and opens the sign-in URL if the client did not.</summary>
+        private sealed class BrowserWatcher
+        {
+            private readonly object _lock = new object();
+            private string _url;
+            private DateTime _urlSeenUtc;
+            private bool _browserOpened;
+            private bool _browserFailed;
+            private bool _fallbackTried;
+
+            public void OnLine(string line)
+            {
+                if (line == null)
+                    return;
+
+                lock (_lock)
+                {
+                    if (line.Contains(BROWSER_OPENED_MARKER))
+                        _browserOpened = true;
+                    else if (line.Contains(BROWSER_FAILED_MARKER))
+                        _browserFailed = true;
+                    else if (_url == null && TryExtractAuthorizationUrl(line, out string url))
+                    {
+                        _url = url;
+                        _urlSeenUtc = DateTime.UtcNow;
+                    }
+                }
+            }
+
+            public void OpenBrowserIfNeeded()
+            {
+                string url;
+                lock (_lock)
+                {
+                    if (_fallbackTried || _browserOpened || _url == null)
+                        return;
+                    if (!_browserFailed && DateTime.UtcNow - _urlSeenUtc < BROWSER_OPEN_GRACE)
+                        return;
+
+                    _fallbackTried = true;
+                    url = _url;
+                }
+
+                TryOpenInBrowser(url);
+            }
+
+            /// <summary>Appended to a failure so the user can finish the sign-in by hand.</summary>
+            public string Describe()
+            {
+                lock (_lock)
+                    return _url == null ? "" : " Sign-in URL: " + _url + ".";
             }
         }
 
