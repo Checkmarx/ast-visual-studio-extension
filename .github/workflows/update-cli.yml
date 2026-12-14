@@ -22,6 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          lfs: true
           persist-credentials: false
       - name: Get Latest Checkmarx API version
         id: checkmarx-ast-cli
@@ -53,6 +54,21 @@ jobs:
           # Update binaries
           chmod +x ./.github/scripts/update_cli.sh
           ./.github/scripts/update_cli.sh "${RELEASE_TAG}"
+
+      # cx.exe (~80 MiB) is above the 40 MiB limit for files in API-created (signed) commits,
+      # so it is stored with Git LFS. The first update PR after this change converts it.
+      - name: Track the CLI binary with Git LFS
+        if: steps.checkmarx-ast-cli.outputs.current_tag != steps.checkmarx-ast-cli.outputs.release_tag
+        run: |
+          cx_exe=ast-visual-studio-extension/CxWrapper/Resources/cx.exe
+          git lfs install --local
+          git lfs track "${cx_exe}"
+          git add .gitattributes "${cx_exe}"
+          if ! git cat-file -p ":${cx_exe}" | head -c 200 | grep -q '^version https://git-lfs.github.com/spec/v1'; then
+            echo "::error::${cx_exe} is not stored with Git LFS."
+            exit 1
+          fi
+          git -c user.name=github-actions -c user.email=github-actions@github.com commit -m "Track the Checkmarx CLI binary with Git LFS"
 
       - name: Configure AWS credentials
         if: steps.checkmarx-ast-cli.outputs.current_tag != steps.checkmarx-ast-cli.outputs.release_tag
@@ -92,12 +108,24 @@ jobs:
         if: steps.checkmarx-ast-cli.outputs.current_tag != steps.checkmarx-ast-cli.outputs.release_tag
         run: echo "PLUGINS_APP_KEY=" >> "${GITHUB_ENV}"
 
+      # sign-commits creates the commits through the API, without a git push,
+      # so the Git LFS binary is uploaded first.
+      - name: Upload the Git LFS files
+        if: steps.checkmarx-ast-cli.outputs.current_tag != steps.checkmarx-ast-cli.outputs.release_tag
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "${APP_TOKEN}" | base64 -w0)
+          echo "::add-mask::${auth}"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" lfs push origin HEAD
+
       - name: Create Pull Request
         id: cretae_pull_request
         if: steps.checkmarx-ast-cli.outputs.current_tag != steps.checkmarx-ast-cli.outputs.release_tag
         uses: step-security/create-pull-request@50c103da2b9ca12cd5bc013fc6931051a5aa872b # v8.1.1
         with:
           token: ${{ steps.app-token.outputs.token }}
+          sign-commits: true  # commits are created through the API as the App, so GitHub shows them as Verified
           commit-message: Update checkmarx-ast-cli to ${{ steps.checkmarx-ast-cli.outputs.release_tag }}
           title: Update checkmarx-ast-cli binaries with ${{ steps.checkmarx-ast-cli.outputs.release_tag }}
           body: |
@@ -114,4 +142,10 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_NUMBER: ${{ steps.cretae_pull_request.outputs.pull-request-number }}
-        run: gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash
+          VERIFIED: ${{ steps.cretae_pull_request.outputs.pull-request-commits-verified }}
+        run: |
+          if [ "$VERIFIED" = "false" ]; then
+            echo "::error::GitHub does not show the PR commits as verified, so the PR cannot be squash-merged."
+            exit 1
+          fi
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash
