@@ -18,6 +18,7 @@ jobs:
       - name: Fetch Sources
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          lfs: true  # CxWrapper/Resources/cx.exe is stored with Git LFS
           persist-credentials: false
 
       # darenm/Setup-VSTest is blocked by the org StepSecurity actions policy; locate vstest from the installed VS instead
