@@ -196,14 +196,19 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         }
 
         /// <summary>
-        /// The id analytics expects per engine: <c>package@version</c> for OSS, <c>image:tag</c> for containers,
-        /// the rule name for secrets. Other engines (and findings missing the data) fall back to the finding id.
+        /// The id analytics expects per engine: the CVE id for OSS and containers (falling back to
+        /// <c>package@version</c> / <c>image:tag</c> when the finding has no CVE), the rule name for secrets.
+        /// Other engines (and findings missing the data) fall back to the finding id.
         /// </summary>
         internal static string VulnerabilityIdFor(Vulnerability v)
         {
             bool hasPackage = !string.IsNullOrWhiteSpace(v.PackageName) && !string.IsNullOrWhiteSpace(v.PackageVersion);
+            bool hasCve = !string.IsNullOrWhiteSpace(v.CveName);
             switch (v.Scanner)
             {
+                case ScannerType.OSS when hasCve:
+                case ScannerType.Containers when hasCve:
+                    return v.CveName;
                 case ScannerType.OSS when hasPackage:
                     return $"{v.PackageName}@{v.PackageVersion}";
                 case ScannerType.Containers when hasPackage:

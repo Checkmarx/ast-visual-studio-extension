@@ -131,17 +131,20 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_realtime_tests.Util
         }
 
         [Theory]
-        [InlineData(ScannerType.OSS, "lodash", "4.17.15", null, "lodash@4.17.15")]
-        [InlineData(ScannerType.Containers, "nginx", "1.25", null, "nginx:1.25")]
-        [InlineData(ScannerType.Secrets, null, null, "github-pat", "github-pat")]
-        [InlineData(ScannerType.OSS, null, null, null, "fallback-id")]
-        [InlineData(ScannerType.IaC, "ignored", "1", null, "fallback-id")]
+        [InlineData(ScannerType.OSS, "lodash", "4.17.15", null, null, "lodash@4.17.15")]
+        [InlineData(ScannerType.Containers, "nginx", "1.25", null, null, "nginx:1.25")]
+        [InlineData(ScannerType.OSS, "lodash", "4.17.15", null, "CVE-2020-8203", "CVE-2020-8203")]
+        [InlineData(ScannerType.Containers, "ubuntu", "latest", null, "CVE-2015-3276", "CVE-2015-3276")]
+        [InlineData(ScannerType.Secrets, null, null, "github-pat", "CVE-2020-8203", "github-pat")]
+        [InlineData(ScannerType.OSS, null, null, null, null, "fallback-id")]
+        [InlineData(ScannerType.IaC, "ignored", "1", null, "CVE-2020-8203", "fallback-id")]
         public void VulnerabilityIdFor_UsesTheIdAnalyticsExpectsPerEngine(
-            ScannerType scanner, string package, string version, string ruleName, string expected)
+            ScannerType scanner, string package, string version, string ruleName, string cve, string expected)
         {
             var finding = new Vulnerability
             {
-                Id = "fallback-id", Scanner = scanner, PackageName = package, PackageVersion = version, RuleName = ruleName
+                Id = "fallback-id", Scanner = scanner, PackageName = package, PackageVersion = version,
+                RuleName = ruleName, CveName = cve
             };
 
             Assert.Equal(expected, TelemetryService.VulnerabilityIdFor(finding));
