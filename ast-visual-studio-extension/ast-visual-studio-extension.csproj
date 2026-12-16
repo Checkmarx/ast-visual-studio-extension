@@ -150,6 +150,7 @@
     <Compile Include="CxWrapper\Models\CodeBashing.cs" />
     <Compile Include="CxWrapper\Models\Comments.cs" />
     <Compile Include="CxWrapper\Models\CxConfig.cs" />
+    <Compile Include="CxWrapper\Models\SeverityThresholdOptions.cs" />
     <Compile Include="CxWrapper\CxWrapper.cs" />
     <Compile Include="CxWrapper\Models\Data.cs" />
     <Compile Include="CxWrapper\Models\Node.cs" />
@@ -345,7 +346,7 @@
     </PackageReference>
     <PackageReference Include="System.Json" Version="4.7.1" />
     <PackageReference Include="System.Resources.Extensions" Version="8.0.0" />
-	<PackageReference Include="System.Text.Json" Version="8.0.5" />
+	<PackageReference Include="System.Text.Json" Version="10.0.16" />
     <PackageReference Include="SharpVectors" Version="1.8.4.0" />
   </ItemGroup>
   <ItemGroup>

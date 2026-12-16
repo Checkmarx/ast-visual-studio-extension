@@ -98,14 +98,17 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime
         /// document and manifest files. Used after login (when checkboxes are updated after auth) and when Assist
         /// settings are applied — avoids a no-op <see cref="RegisterFromPackageAsync"/> when an orchestrator already exists.
         /// </summary>
-        internal static async Task ResyncFromPersistedSettingsAsync(AsyncPackage package, Type ownerType)
+        /// <param name="rescanAllOpenDocuments">
+        /// When true (the Severity Threshold changed) every open document is rescanned, not just the active one.
+        /// </param>
+        internal static async Task ResyncFromPersistedSettingsAsync(AsyncPackage package, Type ownerType, bool rescanAllOpenDocuments = false)
         {
             if (package == null)
                 return;
 
             await UnregisterAsync().ConfigureAwait(true);
             await RegisterFromPackageAsync(package, ownerType).ConfigureAwait(true);
-            await TriggerFullRescanAsync().ConfigureAwait(true);
+            await TriggerFullRescanAsync(rescanAllOpenDocuments).ConfigureAwait(true);
         }
 
         internal static async Task UnregisterAsync()
@@ -136,12 +139,12 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime
         /// Triggers manifest file and current document scans after authentication.
         /// Called when user logs in or re-enables scanners in settings.
         /// </summary>
-        internal static async Task TriggerFullRescanAsync()
+        internal static async Task TriggerFullRescanAsync(bool rescanAllOpenDocuments = false)
         {
             await Gate.WaitAsync().ConfigureAwait(true);
             try
             {
-                await TriggerFullRescanAsyncInternal();
+                await TriggerFullRescanAsyncInternal(rescanAllOpenDocuments);
             }
             finally
             {
@@ -171,10 +174,33 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime
         }
 
         /// <summary>
+        /// Rescans every open document in the background. It is not awaited, so the gate (which logout, login and
+        /// settings changes also need) is released straight away. The sweep stops as soon as these scanners are
+        /// stopped or replaced, so it never keeps scanning after logout.
+        /// </summary>
+        private static void StartOpenDocumentsRescan(RealtimeScannerOrchestrator orchestrator)
+        {
+            if (orchestrator == null)
+                return;
+
+            _ = ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+            {
+                try
+                {
+                    await orchestrator.TriggerOpenDocumentsScanAsync(() => ReferenceEquals(_orchestrator, orchestrator));
+                }
+                catch (Exception ex)
+                {
+                    OutputPaneWriter.WriteError($"Realtime scanner rescan of open documents failed: {ex.Message}");
+                }
+            });
+        }
+
+        /// <summary>
         /// Internal trigger without acquiring gate (for use by callers that already hold the gate).
         /// Prevents deadlock when called from ReinitializeAsync which already holds Gate.
         /// </summary>
-        private static async Task TriggerFullRescanAsyncInternal()
+        private static async Task TriggerFullRescanAsyncInternal(bool rescanAllOpenDocuments = false)
         {
             if (_orchestrator == null)
                 return;
@@ -182,7 +208,10 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime
             try
             {
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                await _orchestrator.TriggerCurrentDocumentScanAsync();
+                if (rescanAllOpenDocuments)
+                    StartOpenDocumentsRescan(_orchestrator);
+                else
+                    await _orchestrator.TriggerCurrentDocumentScanAsync();
                 // OSS manifest sweep is started from OssService.InitializeAsync (JetBrains scanAllManifestFilesInFolder).
                 // Avoid a second full solution walk here for every engine.
             }

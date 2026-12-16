@@ -56,6 +56,7 @@ namespace ast_visual_studio_extension.CxExtension.Utils
             {
                 var preferences = (CxPreferencesModule)package.GetDialogPage(typeof(CxPreferencesModule));
                 CxConfig configuration = preferences.GetCxConfig();
+
                 return new CxCLI.CxWrapper(configuration, type);
             }
             catch

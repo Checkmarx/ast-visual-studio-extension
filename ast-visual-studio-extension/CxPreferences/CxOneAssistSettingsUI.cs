@@ -1,4 +1,5 @@
 using ast_visual_studio_extension.CxPreferences.Configuration;
+using ast_visual_studio_extension.CxWrapper.Models;
 using System;
 using System.Drawing;
 using System.IO;
@@ -60,6 +61,7 @@ namespace ast_visual_studio_extension.CxPreferences
             containersCheckBox.Checked = cxOneAssistSettingsModule.ContainersRealtimeCheckBox;
             iacCheckBox.Checked = cxOneAssistSettingsModule.IacRealtimeCheckBox;
             cmbContainersTool.SelectedItem = cxOneAssistSettingsModule.ContainersTool ?? "docker";
+            cmbSeverityThreshold.SelectedItem = SeverityThresholdOptions.Normalize(cxOneAssistSettingsModule.SeverityThreshold);
             SetMcpConnectionControls(cxOneAssistSettingsModule);
 
             ApplyAuthenticationState(CxPreferencesUI.IsAuthenticated());
@@ -138,6 +140,10 @@ namespace ast_visual_studio_extension.CxPreferences
 
             if (!isAuthenticated)
             {
+                // OAuth / API Key is a connection preference, so it can be chosen before logging in.
+                rbMcpAuthApiKey.Enabled = true;
+                rbMcpAuthOAuth.Enabled = true;
+
                 // Only update UI controls, never touch module/registry here.
                 // Module state is managed by explicit logout or fresh login flows.
                 ascaCheckBox.Checked = false;
@@ -146,6 +152,8 @@ namespace ast_visual_studio_extension.CxPreferences
                 containersCheckBox.Checked = false;
                 iacCheckBox.Checked = false;
                 cmbContainersTool.SelectedItem = "docker";
+                // Show the saved level (disabled) rather than resetting it: the choice must survive logout/login.
+                cmbSeverityThreshold.SelectedItem = SeverityThresholdOptions.Normalize(cxOneAssistSettingsModule?.SeverityThreshold);
                 // MCP auth mode / OAuth URL / tenant are not reset here: they are user preferences that must
                 // survive logout, and a stale "API Key" radio would be written back to the module on next Apply.
 
@@ -185,6 +193,7 @@ namespace ast_visual_studio_extension.CxPreferences
             containersCheckBox.Checked = cxOneAssistSettingsModule.ContainersRealtimeCheckBox;
             iacCheckBox.Checked = cxOneAssistSettingsModule.IacRealtimeCheckBox;
             cmbContainersTool.SelectedItem = cxOneAssistSettingsModule.ContainersTool ?? "docker";
+            cmbSeverityThreshold.SelectedItem = SeverityThresholdOptions.Normalize(cxOneAssistSettingsModule.SeverityThreshold);
             SetMcpConnectionControls(cxOneAssistSettingsModule);
 
             // AuthStateChanged can run before tenant MCP flags are written; sync Install MCP / status from module.
@@ -200,11 +209,12 @@ namespace ast_visual_studio_extension.CxPreferences
             if (module == null)
                 return;
 
+            // MCP connection settings are independent of login and of the realtime-scanner enablement below,
+            // so the auth mode chosen before login is kept.
+            ApplyMcpConnectionUiToModule(module);
+
             if (!CxPreferencesUI.IsAuthenticated())
                 return;
-
-            // MCP connection settings are independent of the realtime-scanner enablement below.
-            ApplyMcpConnectionUiToModule(module);
 
             // Only allow scanner changes when MCP is enabled
             if (!module.McpEnabled)
@@ -216,6 +226,7 @@ namespace ast_visual_studio_extension.CxPreferences
             module.ContainersRealtimeCheckBox = containersCheckBox.Checked;
             module.IacRealtimeCheckBox = iacCheckBox.Checked;
             module.ContainersTool = cmbContainersTool.SelectedItem?.ToString() ?? "docker";
+            module.SeverityThreshold = SeverityThresholdOptions.Normalize(cmbSeverityThreshold.SelectedItem?.ToString());
         }
 
         private void SetInteractiveControlsEnabled(bool enabled)
@@ -227,10 +238,10 @@ namespace ast_visual_studio_extension.CxPreferences
             containersCheckBox.Enabled = enabled;
             iacCheckBox.Enabled = enabled;
             cmbContainersTool.Enabled = enabled;
+            cmbSeverityThreshold.Enabled = enabled;
             lnkInstallMcp.Enabled = enabled;
             lnkEditMcp.Enabled = enabled;
-            rbMcpAuthApiKey.Enabled = enabled;
-            rbMcpAuthOAuth.Enabled = enabled;
+            // The MCP auth mode radios are not set here: they stay usable before login (see ApplyAuthenticationState).
         }
 
         /// <summary>
@@ -310,6 +321,16 @@ namespace ast_visual_studio_extension.CxPreferences
 
         private void CmbContainersTool_SelectedIndexChanged(object sender, EventArgs e)
         {
+            if (cxOneAssistSettingsModule == null || !CxPreferencesUI.IsAuthenticated())
+                return;
+            SyncAssistUiToModuleProperties();
+        }
+
+        private void CmbSeverityThreshold_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            // Always refresh the helper text, including when the dropdown is set by code while logged out.
+            lblSeverityDescription.Text = SeverityThresholdOptions.Describe(cmbSeverityThreshold.SelectedItem?.ToString());
+
             if (cxOneAssistSettingsModule == null || !CxPreferencesUI.IsAuthenticated())
                 return;
             SyncAssistUiToModuleProperties();

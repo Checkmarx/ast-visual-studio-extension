@@ -1,4 +1,5 @@
 using ast_visual_studio_extension.CxExtension.CxAssist.Core;
+using ast_visual_studio_extension.CxPreferences;
 using ast_visual_studio_extension.CxExtension.CxAssist.Core.Models;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Base;
 using ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Utils;
@@ -65,6 +66,9 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Iac
         {
             try
             {
+                // Capture once: the CLI call and the result mapping must use the same level even if settings change mid-scan.
+                string severityThreshold = CxOneAssistSettingsModule.CurrentSeverityThreshold;
+
                 if (new System.IO.FileInfo(tempFilePath).Length == 0)
                 {
                     OutputPaneWriter.WriteWarning($"{ScannerName} scanner: no content found in file - {Path.GetFileName(sourceFilePath)}");
@@ -72,7 +76,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Iac
                     return 0;
                 }
 
-                var results = await GetWrapper().IacRealtimeScanAsync(tempFilePath);
+                var results = await GetWrapper().IacRealtimeScanAsync(tempFilePath, severityThreshold: severityThreshold);
 
                 if (results?.Results == null || results.Results.Count == 0)
                 {
@@ -85,7 +89,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Iac
 
                 var mappedResults = VulnerabilityMapper.FromIac(results.Results, sourceFilePath);
                 ReportScanFindings(mappedResults);
-                CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults);
+                CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults, severityThreshold);
                 return mappedResults.Count;
             }
             catch (Exception ex)
