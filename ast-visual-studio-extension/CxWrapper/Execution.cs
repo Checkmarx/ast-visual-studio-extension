@@ -11,6 +11,7 @@ namespace ast_visual_studio_extension.CxCLI
     internal class Execution
     {
         private const string CliExecutableName = "cx.exe";
+        internal const int TIMEOUT_EXIT_CODE = -1;
         private readonly static string executableDirectory = Path.Combine(Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location), "CxWrapper", "Resources");
         private readonly static string executablePath = Path.Combine(executableDirectory, CliExecutableName);
 
@@ -23,9 +24,9 @@ namespace ast_visual_studio_extension.CxCLI
         /// Runs the CLI and returns stdout (or stderr if stdout empty) without throwing when exit code is non-zero.
         /// Use for realtime commands that may still print parseable JSON on partial failure.
         /// </summary>
-        public static string ExecuteCommand(List<string> arguments, Func<string, string> lineParser, out int exitCode)
+        public static string ExecuteCommand(List<string> arguments, Func<string, string> lineParser, out int exitCode, int timeoutMs = System.Threading.Timeout.Infinite)
         {
-            return InitProcess(arguments, lineParser, throwOnNonZeroExit: false, out exitCode);
+            return InitProcess(arguments, lineParser, throwOnNonZeroExit: false, out exitCode, timeoutMs);
         }
 
         public static string ExecuteCommand(List<string> arguments, string directory, string file)
@@ -57,7 +58,7 @@ namespace ast_visual_studio_extension.CxCLI
             return isValidJsonString ? line : string.Empty;
         }
 
-        private static string InitProcess(List<string> arguments, Func<string, string> lineParser, bool throwOnNonZeroExit, out int exitCode)
+        private static string InitProcess(List<string> arguments, Func<string, string> lineParser, bool throwOnNonZeroExit, out int exitCode, int timeoutMs = System.Threading.Timeout.Infinite)
         {
             string outputData = string.Empty;
             string errorData = string.Empty;
@@ -98,6 +99,14 @@ namespace ast_visual_studio_extension.CxCLI
                 process.Start();
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
+                if (!process.WaitForExit(timeoutMs))
+                {
+                    try { process.Kill(); } catch (InvalidOperationException) { }
+                    exitCode = TIMEOUT_EXIT_CODE;
+                    return string.Empty;
+                }
+
+                // The parameterless overload flushes the redirected output handlers after a timed wait.
                 process.WaitForExit();
 
                 exitCode = process.ExitCode;

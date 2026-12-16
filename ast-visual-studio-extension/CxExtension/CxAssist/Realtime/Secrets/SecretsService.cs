@@ -73,6 +73,7 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Secrets
                 var fileContent = System.IO.File.ReadAllText(tempFilePath);
                 if (string.IsNullOrWhiteSpace(fileContent))
                 {
+                    ReportScanSkipped();
                     return 0;
                 }
 
@@ -88,11 +89,13 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Secrets
                 OutputPaneWriter.WriteLine($"{ScannerName} scanner: {secretCount} secret(s) found — {Path.GetFileName(sourceFilePath)}");
 
                 var mappedResults = VulnerabilityMapper.FromSecrets(results.Secrets, sourceFilePath);
+                ReportScanFindings(mappedResults);
                 CxAssistDisplayCoordinator.MergeUpdateFindingsForScanner(sourceFilePath, CoordinatorScannerType, mappedResults, severityThreshold);
                 return mappedResults.Count;
             }
             catch (Exception ex)
             {
+                ReportScanFailure(ex);
                 OutputPaneWriter.WriteError($"{ScannerName} scanner: failed to scan {Path.GetFileName(sourceFilePath)} - {ex.Message}");
                 _logger.Warn($"{ScannerName} scanner: scan error on {Path.GetFileName(sourceFilePath)}: {ex.Message}", ex);
                 if (!CxAssistDisplayCoordinator.HasFindingsForScanner(sourceFilePath, CoordinatorScannerType))

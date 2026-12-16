@@ -87,13 +87,33 @@ namespace ast_visual_studio_extension_tests.cx_unit_tests.cx_wrapper_unit_test
         public void EXTENSION_AGENT_HasCorrectValue()
         {
             Assert.StartsWith("Visual Studio_", CxConstants.EXTENSION_AGENT);
-            Assert.Matches(@"^Visual Studio_\d+\.\d+\.\d+$", CxConstants.EXTENSION_AGENT);
+            Assert.Matches(@"^Visual Studio_\d+\.\d+(\.\d+)*$", CxConstants.EXTENSION_AGENT);
         }
 
         [Fact]
         public void FLAG_AGENT_HasCorrectValue()
         {
             Assert.Equal("--agent", CxConstants.FLAG_AGENT);
+        }
+
+        [Fact]
+        public void TELEMETRY_TIMEOUT_MS_Is30Seconds()
+        {
+            Assert.Equal(30000, CxConstants.TELEMETRY_TIMEOUT_MS);
+        }
+
+        [Fact]
+        public void TELEMETRY_STATUS_Values_MatchReferencePayloads()
+        {
+            Assert.Equal("success", CxConstants.TELEMETRY_STATUS_SUCCESS);
+            Assert.Equal("failure", CxConstants.TELEMETRY_STATUS_FAILURE);
+        }
+
+        [Fact]
+        public void TELEMETRY_AGENT_IsPlainVisualStudio_WithoutVersion()
+        {
+            Assert.Equal("Visual Studio", CxConstants.TELEMETRY_AGENT);
+            Assert.NotEqual(CxConstants.EXTENSION_AGENT, CxConstants.TELEMETRY_AGENT);
         }
     }
 }

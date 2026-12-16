@@ -311,6 +311,15 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Realtime.Utils
         }
 
         /// <summary>
+        /// Folder name for one scan: the content hash plus a random suffix. Concurrent scans of identical content
+        /// must not share a folder, because the first scan to finish deletes it while the other still reads from it.
+        /// </summary>
+        internal static string CreateUniqueScanKey(string content)
+        {
+            return $"{GetContentHash(content)}-{Guid.NewGuid().ToString("N").Substring(0, 8)}";
+        }
+
+        /// <summary>
         /// Computes SHA-256 hash of content for collision detection and organization.
         ///
         /// Falls back to simple hashCode if SHA-256 unavailable.
