@@ -911,16 +911,13 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
                 EnvDTE.Window window = FindCopilotChatWindow();
                 if (window == null)
                 {
-                    Log("Pin: Copilot Chat window NOT found. Window captions: " + ListWindowCaptions());
+                    Log("Pin: Copilot Chat window not found");
                     return;
                 }
 
-                Log("Pin: found '" + window.Caption + "' kind=" + window.Kind + " linkable=" + window.Linkable
-                    + " autoHides(before)=" + window.AutoHides);
                 if (window.AutoHides)
                 {
                     window.AutoHides = false;
-                    Log("Pin: autoHides(after)=" + window.AutoHides);
                 }
             }
             catch (Exception ex)
@@ -933,21 +930,6 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
         /// Finds the Copilot Chat tool window, preferring a caption that contains "Chat" so other
         /// Copilot-named windows are not picked by mistake.
         /// </summary>
-        private static string ListWindowCaptions()
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            var names = new System.Collections.Generic.List<string>();
-            try
-            {
-                foreach (EnvDTE.Window w in GetDte().Windows)
-                {
-                    try { names.Add("'" + w.Caption + "'"); } catch { }
-                }
-            }
-            catch (Exception ex) { return "error: " + ex.Message; }
-            return string.Join(", ", names);
-        }
-
         private static EnvDTE.Window FindCopilotChatWindow()
         {
             ThreadHelper.ThrowIfNotOnUIThread();
