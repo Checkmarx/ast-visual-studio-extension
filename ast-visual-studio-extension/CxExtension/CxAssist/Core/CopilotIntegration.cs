@@ -63,7 +63,12 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
 
             /// <summary>Brief pause between paste and Enter to let VS process clipboard.</summary>
             public const int PasteSettleMs = 100;
+
+            /// <summary>Delay after activating Copilot Chat before re-checking input focus.</summary>
+            public const int FocusRetryDelayMs = 250;
         }
+
+        private const int FocusRetryAttempts = 3;
 
         /// <summary>
         /// UI Automation properties for GitHub Copilot Chat integration.
@@ -775,14 +780,29 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
                 if (IsFocusedElementLikelyCopilotInput())
                     return true;
 
-                Log("Focused element does not look like Copilot input, attempting re-focus");
+                Log("Focused element does not look like Copilot input, attempting re-focus (VS major "
+                    + GetVisualStudioMajorVersion() + ")");
 
-                var vsProcess = Process.GetCurrentProcess();
-                AutomationElement vsWindow = AutomationElement.FromHandle(vsProcess.MainWindowHandle);
-                if (vsWindow != null)
-                    FocusCopilotInput(vsWindow);
+                // An unpinned pane may need a moment to slide out after activation, so retry.
+                // VS 2022 keeps the original single-attempt behavior.
+                int attempts = GetVisualStudioMajorVersion() >= 18 ? FocusRetryAttempts : 1;
+                for (int attempt = 0; attempt < attempts; attempt++)
+                {
+                    if (attempts > 1)
+                    {
+                        ActivateCopilotChatWindow();
+                        System.Threading.Thread.Sleep(Timing.FocusRetryDelayMs);
+                    }
 
-                return IsFocusedElementLikelyCopilotInput();
+                    var vsProcess = Process.GetCurrentProcess();
+                    AutomationElement vsWindow = AutomationElement.FromHandle(vsProcess.MainWindowHandle);
+                    bool focusedOk = vsWindow != null && FocusCopilotInput(vsWindow);
+                    Log("Re-focus attempt " + attempt + ": FocusCopilotInput=" + focusedOk);
+
+                    if (IsFocusedElementLikelyCopilotInput())
+                        return true;
+                }
+                return false;
             }
             catch (Exception ex)
             {
@@ -817,6 +837,10 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
                     name.IndexOf("ask", StringComparison.OrdinalIgnoreCase) >= 0);
 
                 bool result = likelyEdit && nameHint;
+                // VS 2026 names the chat input "Text Editor" (same as code editors), so also accept
+                // an edit control that sits inside the Copilot Chat pane.
+                if (!result && likelyEdit && GetVisualStudioMajorVersion() >= 18)
+                    result = IsInsideCopilotPane(focused);
                 Log("IsFocusedElementLikelyCopilotInput: ct='" + ct + "' name='" + name + "' -> " + result);
                 return result;
             }
@@ -884,32 +908,78 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             ThreadHelper.ThrowIfNotOnUIThread();
             try
             {
-                var dte = GetDte();
-                if (dte?.Windows == null) return;
-
-                foreach (EnvDTE.Window window in dte.Windows)
+                EnvDTE.Window window = FindCopilotChatWindow();
+                if (window == null)
                 {
-                    try
-                    {
-                        string caption = window.Caption ?? "";
-                        if (caption.IndexOf("Copilot", StringComparison.OrdinalIgnoreCase) < 0)
-                            continue;
+                    Log("Pin: Copilot Chat window not found");
+                    return;
+                }
 
-                        if (window.AutoHides)
-                        {
-                            window.AutoHides = false;
-                        }
-                        return;
-                    }
-                    catch (Exception exWindow)
-                    {
-                        Log("Could not inspect a Visual Studio tool window while looking for Copilot Chat, skipping it: " + exWindow.Message);
-                    }
+                if (window.AutoHides)
+                {
+                    window.AutoHides = false;
                 }
             }
             catch (Exception ex)
             {
                 Log("Could not pin the Copilot Chat window; it may auto-hide during automation: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Finds the Copilot Chat tool window, preferring a caption that contains "Chat" so other
+        /// Copilot-named windows are not picked by mistake.
+        /// </summary>
+        private static EnvDTE.Window FindCopilotChatWindow()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var dte = GetDte();
+            if (dte?.Windows == null) return null;
+
+            // Only VS 2026+ prefers the "Chat" caption; VS 2022 keeps the first Copilot-captioned window.
+            bool preferChat = GetVisualStudioMajorVersion() >= 18;
+            EnvDTE.Window fallback = null;
+            foreach (EnvDTE.Window window in dte.Windows)
+            {
+                try
+                {
+                    string caption = window.Caption ?? "";
+                    // VS 2026 titles the Copilot pane just "Chat" (no "Copilot" in the caption).
+                    if (preferChat && caption.Equals("Chat", StringComparison.OrdinalIgnoreCase))
+                        return window;
+
+                    if (caption.IndexOf("Copilot", StringComparison.OrdinalIgnoreCase) < 0)
+                        continue;
+
+                    if (!preferChat || caption.IndexOf("Chat", StringComparison.OrdinalIgnoreCase) >= 0)
+                        return window;
+
+                    if (fallback == null)
+                        fallback = window;
+                }
+                catch (Exception exWindow)
+                {
+                    Log("Could not inspect a Visual Studio tool window while looking for Copilot Chat, skipping it: " + exWindow.Message);
+                }
+            }
+            return fallback;
+        }
+
+        /// <summary>
+        /// Activates the Copilot Chat tool window. An unpinned (auto-hide) pane is collapsed and
+        /// absent from the UI Automation tree until activated, so its input cannot be focused
+        /// without this. Best-effort.
+        /// </summary>
+        private static void ActivateCopilotChatWindow()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                FindCopilotChatWindow()?.Activate();
+            }
+            catch (Exception ex)
+            {
+                Log("Could not activate the Copilot Chat window: " + ex.Message);
             }
         }
 
@@ -1391,6 +1461,17 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             {
                 if (root == null) return false;
 
+                // VS 2026: scope the search to the Copilot Chat pane so the code editor
+                // (also an Edit named "Text Editor") is never picked.
+                if (GetVisualStudioMajorVersion() >= 18)
+                {
+                    AutomationElement pane = FindCopilotPane(root);
+                    if (pane != null)
+                        return FocusEditInPane(pane);
+                    Log("UI Automation: Copilot pane not found in UIA tree");
+                    return false;
+                }
+
                 var all = root.FindAll(TreeScope.Descendants, System.Windows.Automation.Condition.TrueCondition);
                 for (int i = 0; i < all.Count; i++)
                 {
@@ -1435,6 +1516,80 @@ namespace ast_visual_studio_extension.CxExtension.CxAssist.Core
             {
                 Log("UI Automation: FocusCopilotInput error: " + ex.Message);
             }
+            return false;
+        }
+
+        private static bool IsCopilotPaneName(string name)
+        {
+            return !string.IsNullOrEmpty(name)
+                && (name.Equals("Chat", StringComparison.OrdinalIgnoreCase)
+                    || name.IndexOf("Copilot", StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        /// <summary>True when an ancestor (below the top-level window) is the Copilot Chat pane.</summary>
+        private static bool IsInsideCopilotPane(AutomationElement el)
+        {
+            try
+            {
+                AutomationElement cur = el;
+                for (int i = 0; i < 15; i++)
+                {
+                    cur = TreeWalker.ControlViewWalker.GetParent(cur);
+                    if (cur == null) return false;
+                    if (cur.Current.ControlType == ControlType.Window) return false;
+                    if (IsCopilotPaneName(cur.Current.Name)) return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("IsInsideCopilotPane failed: " + ex.Message);
+            }
+            return false;
+        }
+
+        private static AutomationElement FindCopilotPane(AutomationElement root)
+        {
+            var panes = root.FindAll(TreeScope.Descendants, new OrCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Pane),
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Custom),
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Group)));
+            for (int i = 0; i < panes.Count; i++)
+            {
+                try
+                {
+                    string name = panes[i].Current.Name;
+                    if (IsCopilotPaneName(name))
+                    {
+                        Log("UI Automation: Found Copilot pane '" + name + "'");
+                        return panes[i];
+                    }
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        private static bool FocusEditInPane(AutomationElement pane)
+        {
+            var edits = pane.FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit));
+            for (int i = 0; i < edits.Count; i++)
+            {
+                try
+                {
+                    var el = edits[i];
+                    if (!el.Current.IsEnabled || !el.Current.IsKeyboardFocusable) continue;
+                    el.SetFocus();
+                    System.Threading.Thread.Sleep(120);
+                    Log("UI Automation: Focused edit in Copilot pane name='" + el.Current.Name + "'");
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Log("UI Automation: SetFocus in Copilot pane failed: " + ex.Message);
+                }
+            }
+            Log("UI Automation: no focusable Edit in Copilot pane");
             return false;
         }
 
